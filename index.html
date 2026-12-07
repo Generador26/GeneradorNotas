@@ -13,28 +13,63 @@
 <link rel="preload" href="fonts/archivo-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ibm-plex-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/app.css?v=20261004i">
+<link rel="stylesheet" href="css/login-fx.css?v=20261207a">
 </head>
 <body>
 <div id="boot" class="boot"><img src="img/logo-seven.png" alt="Gigantografía Seven" width="160" height="160"><div class="spinner"></div></div>
 
-<div id="login-view" hidden>
-  <div class="brand-pane">
-    <div class="brush b1"></div><div class="brush b2"></div><div class="brush b3"></div>
-    <img class="login-logo" src="img/logo-seven.png" alt="Gigantografía Seven — Si lo imaginas es real" width="420" height="420">
+<div id="login-view" hidden data-theme="cyan">
+  <canvas id="lfx-canvas" aria-hidden="true"></canvas>
+  <div class="lfx-orb lfx-orb-1" aria-hidden="true"></div>
+  <div class="lfx-orb lfx-orb-2" aria-hidden="true"></div>
+
+  <div class="lfx-top-controls">
+    <button type="button" id="lfxSoundBtn" class="lfx-pill-btn" data-muted="false" title="Activar o desactivar sonidos del login">
+      <span class="lfx-dot" aria-hidden="true"></span>
+      <span id="lfxSoundLabel">Sonido: ON</span>
+    </button>
   </div>
-  <div class="form-pane">
-    <div class="login-card">
-      <h1>Iniciar sesión</h1>
-      <p class="sub">Sistema de notas de venta, cotizaciones y producción.</p>
-      <div class="login-error" id="loginError" role="alert" hidden></div>
-      <form id="loginForm" autocomplete="on" novalidate>
-        <div class="field"><label for="uUser">Usuario</label>
-          <input id="uUser" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
-        <div class="field"><label for="uPass">Contraseña</label>
-          <div class="pw-wrap"><input id="uPass" name="password" type="password" autocomplete="current-password" required><button type="button" id="pwToggle" class="pw-eye" aria-label="Mostrar contraseña" title="Mostrar contraseña"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M3 3l18 18" style="display:none"/></svg></button></div></div>
-        <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Ingresar</button>
-      </form>
+
+  <div class="lfx-stage">
+    <div class="lfx-card" id="lfxCard">
+      <div class="lfx-card-inner">
+        <div class="lfx-logo-wrap">
+          <img class="lfx-logo-img" src="img/logo-seven-login.png" alt="Gigantografía Seven — Si lo imaginas es real">
+        </div>
+        <div class="lfx-header">
+          <div class="lfx-badge"><span class="lfx-badge-dot" aria-hidden="true"></span>Acceso al Sistema</div>
+          <h1 class="lfx-title">Bienvenidos</h1>
+          <p class="lfx-sub">Sistema de notas de venta, cotizaciones y producción.</p>
+        </div>
+        <div class="login-error" id="loginError" role="alert" hidden></div>
+        <form id="loginForm" autocomplete="on" novalidate>
+          <div class="field">
+            <label for="uUser">Usuario</label>
+            <input id="uUser" name="username" type="text" placeholder="Ingresa tu usuario" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+          </div>
+          <div class="field">
+            <label for="uPass">Contraseña</label>
+            <div class="pw-wrap">
+              <input id="uPass" name="password" type="password" placeholder="••••••••" autocomplete="current-password" required>
+              <button type="button" id="pwToggle" class="pw-eye" aria-label="Mostrar contraseña" title="Mostrar contraseña">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/>
+                  <circle cx="12" cy="12" r="3"/>
+                  <path class="slash" d="M3 3l18 18" style="display:none"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button class="btn btn-primary btn-block" id="loginBtn" type="submit">Ingresar</button>
+        </form>
+      </div>
     </div>
+  </div>
+
+  <div class="lfx-theme-bar" aria-label="Tema de destellos">
+    <button type="button" class="lfx-theme-dot active" data-set-theme="cyan" title="Tema Cian Seven" aria-label="Tema Cian Seven"></button>
+    <button type="button" class="lfx-theme-dot" data-set-theme="gold" title="Tema Dorado" aria-label="Tema Dorado"></button>
+    <button type="button" class="lfx-theme-dot" data-set-theme="violet" title="Tema Violeta" aria-label="Tema Violeta"></button>
   </div>
 </div>
 
@@ -83,5 +118,6 @@
 <script src="vendor/xlsx.mini.min.js"></script>
 <script src="js/config.js?v=20261004i"></script>
 <script src="js/app.js?v=20261118b"></script>
+<script src="js/login-fx.js?v=20261207a"></script>
 </body>
 </html>

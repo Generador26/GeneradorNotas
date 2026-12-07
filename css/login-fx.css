@@ -1,0 +1,538 @@
+/* =========================================================
+   Gigantografía Seven — Login Interactivo (Destellos + 3D)
+   Aislado estrictamente a #login-view para no afectar #app-view
+   ========================================================= */
+
+#login-view {
+  --lfx-bg-1: #020b12;
+  --lfx-bg-2: #041d29;
+  --lfx-accent: #22d3ee;
+  --lfx-accent-2: #0ea5e9;
+  --lfx-glow: rgba(34, 211, 238, 0.55);
+  --lfx-border: rgba(34, 211, 238, 0.28);
+  --lfx-card-bg: rgba(6, 22, 34, 0.72);
+  --lfx-text: #f0f9ff;
+  --lfx-muted: #94b8c8;
+  --lfx-danger: #fb7185;
+  --lfx-danger-bg: rgba(244, 63, 94, 0.16);
+  --lfx-mx: 50%;
+  --lfx-my: 50%;
+
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: radial-gradient(circle at 20% 20%, var(--lfx-bg-2) 0%, var(--lfx-bg-1) 70%);
+  color: var(--lfx-text);
+  font-family: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+}
+
+#login-view[hidden] {
+  display: none !important;
+}
+
+/* Temas de destello */
+#login-view[data-theme="gold"] {
+  --lfx-bg-1: #0c0904;
+  --lfx-bg-2: #241907;
+  --lfx-accent: #fbbf24;
+  --lfx-accent-2: #f59e0b;
+  --lfx-glow: rgba(251, 191, 36, 0.52);
+  --lfx-border: rgba(251, 191, 36, 0.30);
+  --lfx-card-bg: rgba(22, 16, 7, 0.76);
+  --lfx-muted: #d6c29b;
+}
+
+#login-view[data-theme="violet"] {
+  --lfx-bg-1: #090414;
+  --lfx-bg-2: #1c0c36;
+  --lfx-accent: #c084fc;
+  --lfx-accent-2: #818cf8;
+  --lfx-glow: rgba(192, 132, 252, 0.52);
+  --lfx-border: rgba(192, 132, 252, 0.30);
+  --lfx-card-bg: rgba(18, 9, 34, 0.76);
+  --lfx-muted: #c4b5fd;
+}
+
+/* Canvas de partículas y destellos */
+#lfx-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Orbes de aurora */
+.lfx-orb {
+  position: fixed;
+  border-radius: 50%;
+  filter: blur(80px);
+  opacity: 0.34;
+  pointer-events: none;
+  z-index: 0;
+  animation: lfxFloatOrb 14s ease-in-out infinite alternate;
+}
+
+.lfx-orb-1 {
+  width: 380px;
+  height: 380px;
+  top: -100px;
+  left: -80px;
+  background: var(--lfx-accent);
+}
+
+.lfx-orb-2 {
+  width: 420px;
+  height: 420px;
+  bottom: -120px;
+  right: -90px;
+  background: var(--lfx-accent-2);
+  animation-delay: -6s;
+}
+
+@keyframes lfxFloatOrb {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(35px, 28px) scale(1.12); }
+}
+
+/* Controles flotantes (Sonido y Tema) */
+.lfx-top-controls {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  gap: 8px;
+}
+
+.lfx-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--lfx-border);
+  background: rgba(5, 18, 28, 0.68);
+  color: var(--lfx-text);
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+}
+
+.lfx-pill-btn:hover {
+  transform: translateY(-1px);
+  border-color: var(--lfx-accent);
+  box-shadow: 0 0 18px var(--lfx-glow);
+}
+
+.lfx-pill-btn .lfx-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lfx-accent);
+  box-shadow: 0 0 10px var(--lfx-accent);
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lfx-pill-btn[data-muted="true"] .lfx-dot {
+  background: #64748b;
+  box-shadow: none;
+}
+
+.lfx-theme-bar {
+  position: fixed;
+  bottom: 14px;
+  right: 16px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.10);
+  background: rgba(5, 18, 28, 0.58);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.lfx-theme-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.lfx-theme-dot:hover {
+  transform: scale(1.18);
+}
+
+.lfx-theme-dot.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 10px rgba(255, 255, 255, 0.65);
+}
+
+.lfx-theme-dot[data-set-theme="cyan"] { background: linear-gradient(135deg, #22d3ee, #0284c7); }
+.lfx-theme-dot[data-set-theme="gold"] { background: linear-gradient(135deg, #fde047, #d97706); }
+.lfx-theme-dot[data-set-theme="violet"] { background: linear-gradient(135deg, #d8b4fe, #6366f1); }
+
+/* Contenedor 3D */
+.lfx-stage {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 430px;
+  perspective: 1100px;
+}
+
+.lfx-card {
+  position: relative;
+  width: 100%;
+  padding: 32px 30px 28px;
+  border-radius: 26px;
+  background: var(--lfx-card-bg);
+  border: 1px solid var(--lfx-border);
+  box-shadow:
+    0 28px 70px rgba(0, 0, 0, 0.58),
+    0 0 40px rgba(34, 211, 238, 0.10),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  overflow: hidden;
+  transform-style: preserve-3d;
+  transition: transform 0.16s ease-out, box-shadow 0.3s ease, border-color 0.3s ease;
+}
+
+/* Spotlight reactivo al cursor */
+.lfx-card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    320px circle at var(--lfx-mx) var(--lfx-my),
+    rgba(255, 255, 255, 0.13),
+    transparent 65%
+  );
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Barrido de destello periódico sobre la tarjeta */
+.lfx-card::after {
+  content: "";
+  position: absolute;
+  top: -50%;
+  left: -130%;
+  width: 75%;
+  height: 200%;
+  background: linear-gradient(
+    115deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.08) 48%,
+    rgba(255, 255, 255, 0.18) 50%,
+    rgba(255, 255, 255, 0.08) 52%,
+    transparent 80%
+  );
+  transform: rotate(12deg);
+  pointer-events: none;
+  animation: lfxCardShimmer 6.5s ease-in-out infinite;
+  z-index: 0;
+}
+
+@keyframes lfxCardShimmer {
+  0%, 72% { left: -130%; }
+  100% { left: 165%; }
+}
+
+.lfx-card.lfx-shake {
+  animation: lfxShake 0.45s cubic-bezier(.36,.07,.19,.97) both;
+  border-color: var(--lfx-danger);
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.58), 0 0 36px rgba(244, 63, 94, 0.38);
+}
+
+@keyframes lfxShake {
+  10%, 90% { transform: translate3d(-2px, 0, 0); }
+  20%, 80% { transform: translate3d(4px, 0, 0); }
+  30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+  40%, 60% { transform: translate3d(6px, 0, 0); }
+}
+
+.lfx-card-inner {
+  position: relative;
+  z-index: 2;
+}
+
+/* Logo centrado arriba de Acceso al Sistema */
+.lfx-logo-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 14px;
+  padding: 4px 0;
+}
+
+.lfx-logo-img {
+  width: min(265px, 84%);
+  height: auto;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 0 18px var(--lfx-glow)) drop-shadow(0 6px 14px rgba(0, 0, 0, 0.45));
+  animation: lfxLogoFloat 4.6s ease-in-out infinite;
+  user-select: none;
+}
+
+@keyframes lfxLogoFloat {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-5px); }
+}
+
+/* Encabezado */
+.lfx-header {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+.lfx-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--lfx-border);
+  color: var(--lfx-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+
+.lfx-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--lfx-accent);
+  box-shadow: 0 0 10px var(--lfx-accent);
+  animation: lfxPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes lfxPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.45; transform: scale(0.75); }
+}
+
+.lfx-title {
+  margin: 0;
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-size: 31px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #ffffff 0%, var(--lfx-accent) 50%, #ffffff 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: lfxTitleShine 5s linear infinite;
+}
+
+@keyframes lfxTitleShine {
+  0% { background-position: 0% center; }
+  100% { background-position: 200% center; }
+}
+
+.lfx-sub {
+  margin: 6px 0 0;
+  font-size: 13.5px;
+  color: var(--lfx-muted);
+  line-height: 1.4;
+}
+
+/* Error de login (mantiene #loginError) */
+#login-view .login-error {
+  background: var(--lfx-danger-bg);
+  color: #fecdd3;
+  border: 1px solid rgba(251, 113, 133, 0.45);
+  border-radius: 12px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+  box-shadow: 0 0 20px rgba(244, 63, 94, 0.18);
+}
+
+/* Campos del formulario */
+#login-view .field {
+  margin-bottom: 16px;
+}
+
+#login-view .field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--lfx-muted);
+}
+
+#login-view .field input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(2, 12, 20, 0.62);
+  color: #ffffff;
+  font-size: 15px;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+
+#login-view .field input::placeholder {
+  color: rgba(148, 184, 200, 0.48);
+}
+
+#login-view .field input:focus {
+  border-color: var(--lfx-accent);
+  background: rgba(4, 20, 32, 0.85);
+  box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.18), 0 0 22px var(--lfx-glow);
+}
+
+#login-view .pw-wrap {
+  position: relative;
+}
+
+#login-view .pw-wrap input {
+  padding-right: 48px;
+}
+
+#login-view .pw-eye {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--lfx-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease, transform 0.15s ease;
+}
+
+#login-view .pw-eye:hover {
+  color: var(--lfx-accent);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+#login-view .pw-eye svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Botón dinámico INGRESAR (#loginBtn) */
+#login-view #loginBtn {
+  position: relative;
+  width: 100%;
+  height: 50px;
+  margin-top: 8px;
+  border: 0;
+  border-radius: 14px;
+  background: linear-gradient(110deg, var(--lfx-accent-2) 0%, var(--lfx-accent) 50%, var(--lfx-accent-2) 100%);
+  background-size: 200% auto;
+  color: #031520;
+  font-family: 'Archivo', system-ui, sans-serif;
+  font-size: 15.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  overflow: hidden;
+  box-shadow: 0 10px 28px var(--lfx-glow);
+  transition: transform 0.18s ease, box-shadow 0.22s ease, background-position 0.4s ease, opacity 0.2s ease;
+}
+
+#login-view #loginBtn::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -120%;
+  width: 65%;
+  height: 100%;
+  background: linear-gradient(120deg, transparent, rgba(255, 255, 255, 0.55), transparent);
+  transform: skewX(-22deg);
+  animation: lfxBtnShine 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes lfxBtnShine {
+  0%, 60% { left: -120%; }
+  100% { left: 160%; }
+}
+
+#login-view #loginBtn:hover:not(:disabled) {
+  transform: translateY(-2px) scale(1.01);
+  background-position: right center;
+  box-shadow: 0 14px 36px var(--lfx-glow), 0 0 24px rgba(255, 255, 255, 0.35);
+}
+
+#login-view #loginBtn:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+#login-view #loginBtn:disabled {
+  opacity: 0.78;
+  cursor: wait;
+}
+
+/* Onda expansiva (ripple) en el botón */
+.lfx-ripple {
+  position: absolute;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.55);
+  transform: scale(0);
+  animation: lfxRippleAnim 0.6s ease-out forwards;
+  pointer-events: none;
+}
+
+@keyframes lfxRippleAnim {
+  to {
+    transform: scale(4);
+    opacity: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  .lfx-card {
+    padding: 26px 20px 22px;
+    border-radius: 22px;
+  }
+  .lfx-title {
+    font-size: 26px;
+  }
+  .lfx-top-controls {
+    top: 10px;
+    right: 10px;
+  }
+}
