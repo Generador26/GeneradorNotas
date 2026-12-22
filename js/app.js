@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const CFG = window.SEVEN_CONFIG;
-  const APP_VERSION = "2026-12-22 d";
+  const APP_VERSION = "2026-12-22 e";
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -379,7 +379,7 @@
       rows = rows.slice((u.page - 1) * PAGE, u.page * PAGE);
       $("#listHost").innerHTML = rows.length
         ? '<div class="table-wrap"><table><thead><tr><th>Nº</th><th>Cliente</th><th class="hide-m">Fecha</th><th class="num">Total</th><th class="hide-m">Entrega</th><th class="hide-m">Validez</th><th>Estado</th><th></th></tr></thead><tbody>' +
-          rows.map((c) => { const conv = convertidas.has(c.numero); return '<tr><td class="t-id">' + esc(c.numero) + '</td><td><div class="t-main">' + esc(c.cliente) + '</div><div class="t-sub">' + esc(c.telefono || "") + " · " + esc(c.usuario || "") + '</div></td><td class="hide-m">' + (c.created_at ? fmtISO(c.created_at.slice(0, 10)) : "—") + '</td><td class="num"><b>' + money(c.total) + '</b>' + (c.con_factura ? '<div class="t-sub">con factura</div>' : "") + '</td><td class="hide-m">' + esc(c.entrega || "—") + '</td><td class="hide-m">' + (c.validez ? esc(c.validez) + " días" : "—") + "</td><td>" + (conv ? '<span class="pill p-green">Convertida</span>' : '<span class="pill p-gray">Abierta</span>') + '</td><td><div class="row-actions">' +
+          rows.map((c) => { const conv = convertidas.has(c.numero); return '<tr><td class="t-id">' + esc(c.numero) + '</td><td><div class="t-main">' + esc(c.cliente) + '</div><div class="t-sub">' + esc(c.telefono || "") + " · " + esc(c.usuario || "") + '</div>' + (c.requiere_instalacion ? '<div class="t-sub">Con instalación' + (/^https?:\/\//i.test(c.direccion_instalacion || "") ? ' · <a href="' + esc(c.direccion_instalacion) + '" target="_blank" rel="noopener">Ver mapa</a>' : c.direccion_instalacion ? ": " + esc(c.direccion_instalacion) : "") + "</div>" : "") + '</td><td class="hide-m">' + (c.created_at ? fmtISO(c.created_at.slice(0, 10)) : "—") + '</td><td class="num"><b>' + money(c.total) + '</b>' + (c.con_factura ? '<div class="t-sub">con factura</div>' : "") + '</td><td class="hide-m">' + esc(c.entrega || "—") + '</td><td class="hide-m">' + (c.validez ? esc(c.validez) + " días" : "—") + "</td><td>" + (conv ? '<span class="pill p-green">Convertida</span>' : '<span class="pill p-gray">Abierta</span>') + '</td><td><div class="row-actions">' +
             '<button class="btn btn-sm" data-act="edit-cot" data-id="' + c.id + '">Editar</button><button class="btn btn-sm" data-act="pdf-cot" data-id="' + c.id + '">PDF</button>' + (can("notas") && !conv ? '<button class="btn btn-sm btn-primary" data-act="conv-cot" data-id="' + c.id + '">→ Nota</button>' : "") + "</div></td></tr>"; }).join("") +
           "</tbody></table></div>" + pager(total, u.page)
         : '<div class="table-wrap"><div class="empty">No hay cotizaciones.</div></div>';
@@ -644,7 +644,9 @@
           '<div class="field"><label>Fecha de entrega</label><input class="inp" type="date" id="fEntrega" value="' + esc(r.fecha_entrega || "") + '"></div>' +
           '<div class="field"><label>Responsable de producción</label><input class="inp" id="fResp" list="dlResp" autocomplete="off" placeholder="Quién se hará cargo (solo se ve en Producción)" value="' + esc(r.responsable || "") + '"><datalist id="dlResp">' + Array.from(new Set((S.resp || []).concat(S.notas.map((x) => x.responsable).filter(Boolean)))).sort().map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist></div>" +
           '<div class="field full"><label>Dirección / referencia de instalación</label><input class="inp" id="fDirInst" placeholder="Calle, zona, referencia o enlace de Google Maps" value="' + esc(r.direccion_instalacion || "") + '"></div>'
-        : '<div class="field"><label>Tiempo de entrega</label><input class="inp" id="fEntregaTxt" placeholder="ej. 5 días hábiles" value="' + esc(r.entrega || "") + '"></div>') +
+        : '<div class="field"><label>Tiempo de entrega</label><input class="inp" id="fEntregaTxt" placeholder="ej. 5 días hábiles" value="' + esc(r.entrega || "") + '"></div>' +
+          '<div class="field full"><label style="cursor:pointer"><input type="checkbox" id="fInstOn"' + (r.requiere_instalacion ? " checked" : "") + '> Requiere instalación</label></div>' +
+          '<div class="field full" id="rInst"' + (r.requiere_instalacion ? "" : " hidden") + '><label for="fDirInst">Ubicación de instalación</label><input class="inp" id="fDirInst" placeholder="Dirección, referencia o enlace de Google Maps" value="' + esc(r.direccion_instalacion || "") + '"><button type="button" class="btn btn-sm" id="fGeo" style="margin-top:6px;align-self:flex-start">Usar mi ubicación actual</button></div>') +
       "</div>" +
       '<div class="lbl" style="margin-top:6px">Detalle</div><div class="items-head"><span>Cant.</span><span>Descripción</span><span>P. unit.</span><span style="text-align:right">Subtotal</span><span></span></div><div id="itemRows">' + its.map(itemRowHTML).join("") + "</div>" +
       '<button type="button" class="btn btn-sm" data-act="add-item">+ Agregar ítem</button>' +
@@ -674,6 +676,17 @@
     $("#fCliente").addEventListener("input", (e) => autofill("c", e.target.value, false));
     $("#fCliente").addEventListener("change", (e) => autofill("c", e.target.value, false));
     $("#fTel").addEventListener("change", (e) => autofill("t", e.target.value, true));
+    if (!isNota) {
+      $("#fInstOn").addEventListener("change", (e) => { $("#rInst").hidden = !e.target.checked; });
+      $("#fGeo").addEventListener("click", () => {
+        if (!navigator.geolocation) return toast("Este equipo no permite obtener la ubicación.", "err");
+        const inp = $("#fDirInst");
+        navigator.geolocation.getCurrentPosition(
+          (p) => { inp.value = "https://www.google.com/maps?q=" + p.coords.latitude.toFixed(6) + "," + p.coords.longitude.toFixed(6); toast("Ubicación agregada.", "ok"); },
+          () => toast("No se pudo obtener la ubicación. Revisa el permiso del navegador.", "err"),
+          { enableHighAccuracy: true, timeout: 15000 });
+      });
+    }
     $("#docForm").addEventListener("input", recalc);
     $("#docForm").addEventListener("submit", (e) => { e.preventDefault(); saveDoc(); });
   }
@@ -766,7 +779,7 @@
         if (!id && pctMin > 0 && total > 0 && aCuenta + 0.005 < r2(total * pctMin / 100) && !confirm("El anticipo (Bs " + aCuenta.toFixed(2) + ") es menor al mínimo de " + pctMin + "% (Bs " + r2(total * pctMin / 100).toFixed(2) + ").\n¿Guardar de todas formas?")) { btn.disabled = false; btn.textContent = "Guardar"; return; }
         rec = Object.assign(base, { nitci: $("#fNit").value.trim(), factura: $("#fFactura").value, forma_pago: $("#fForma").value, fecha_entrega: $("#fEntrega").value || null, nro_factura: $("#fFactura").value === "CON FACTURA" ? $("#fNroFac").value.trim() || null : null, fecha_factura: $("#fFactura").value === "CON FACTURA" ? $("#fFecFac").value || null : null, direccion_instalacion: $("#fDirInst").value.trim() || null, responsable: $("#fResp").value.trim() || null, observaciones: $("#fObs").value.trim(), a_cuenta: aCuenta, saldo, pagado_total: total > 0 && saldo <= 0, validez: old ? old.validez : (prefill && prefill.validez) || null });
       } else {
-        rec = Object.assign(base, { validez: $("#fValidez").value.trim(), entrega: $("#fEntregaTxt").value.trim(), con_factura: conFac, factura_pct: facPct });
+        rec = Object.assign(base, { validez: $("#fValidez").value.trim(), entrega: $("#fEntregaTxt").value.trim(), con_factura: conFac, factura_pct: facPct, requiere_instalacion: $("#fInstOn").checked, direccion_instalacion: $("#fInstOn").checked ? $("#fDirInst").value.trim() || null : null });
       }
       const table = isNota ? "notas" : "cotizaciones";
       if (id) {
@@ -852,7 +865,7 @@
   }
   function convertirCot(id) {
     const c = getCot(id); if (!c) return;
-    openDocForm("nota", null, { factura: c.con_factura ? "CON FACTURA" : "SIN FACTURA", cliente: c.cliente, telefono: c.telefono, items: c.items, validez: c.validez, observaciones: "Convertido desde Cotización Nº " + c.numero, imagen_medidas_url: c.imagen_medidas_url, imagen_montaje_url: c.imagen_montaje_url });
+    openDocForm("nota", null, { factura: c.con_factura ? "CON FACTURA" : "SIN FACTURA", cliente: c.cliente, telefono: c.telefono, items: c.items, validez: c.validez, observaciones: "Convertido desde Cotización Nº " + c.numero, imagen_medidas_url: c.imagen_medidas_url, imagen_montaje_url: c.imagen_montaje_url, direccion_instalacion: c.direccion_instalacion });
   }
 
   /* ============================ PRODUCCIÓN ============================ */
@@ -1325,7 +1338,8 @@
     if (isNota) { line("NIT / CI:", r.nitci, M); line("Factura:", r.factura, 125); y += 6;
       if (r.factura === "CON FACTURA" && (r.nro_factura || r.fecha_factura)) { line("Nº factura:", r.nro_factura, M); line("F. factura:", fmtISO(r.fecha_factura), 125); y += 6; }
       if (r.direccion_instalacion) { line("Instalación:", doc.splitTextToSize(String(r.direccion_instalacion), 140)[0], M); y += 6; } line("Pago a cta.:", r.forma_pago, M); line("Entrega:", fmtISO(r.fecha_entrega), 125); y += 6; if (r.forma_pago_saldo) { line("Pago saldo:", r.forma_pago_saldo, M); y += 6; } }
-    else { line("Validez:", (r.validez || "—") + " días", M); line("Entrega:", r.entrega, 125); y += 6; }
+    else { line("Validez:", (r.validez || "—") + " días", M); line("Entrega:", r.entrega, 125); y += 6;
+      if (r.requiere_instalacion) { const u = String(r.direccion_instalacion || "Por confirmar"); line("Instalación:", doc.splitTextToSize(u, 150)[0], M); if (/^https?:\/\//i.test(u)) doc.link(M + 24, y - 4, 150, 5, { url: u }); y += 6; } }
     y += 4;
     const head = () => { doc.setFillColor(...teal); doc.rect(M, y, W - 2 * M, 8, "F"); doc.setTextColor(255); doc.setFont("helvetica", "bold"); doc.setFontSize(9.5); doc.text("CANT.", M + 3, y + 5.5); doc.text("DETALLE", M + 24, y + 5.5); doc.text("P. UNIT.", 150, y + 5.5, { align: "right" }); doc.text("SUBTOTAL", W - M - 3, y + 5.5, { align: "right" }); y += 8; doc.setTextColor(...ink); };
     head(); doc.setFont("helvetica", "normal"); doc.setFontSize(10);
