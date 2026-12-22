@@ -1,0 +1,1662 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diseñador 3D Paramétrico - Lámpara de Costillas</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+            user-select: none;
+        }
+        /* Custom sleek scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.5);
+        }
+        /* Custom Range Input */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 999px;
+            background: #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -5px;
+            background-color: #f59e0b;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.5);
+            transition: transform 0.15s ease, background-color 0.15s ease;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.15);
+            background-color: #fbbf24;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 h-screen w-screen flex flex-col lg:flex-row">
+
+    <!-- Visor 3D Principal -->
+    <div id="canvas-container" class="relative flex-1 h-[55vh] lg:h-full w-full overflow-hidden bg-gradient-to-b from-slate-900 via-slate-900 to-slate-950">
+        
+        <!-- Cabecera Flotante Superior Izquierda -->
+        <div class="absolute top-4 left-4 z-10 pointer-events-none flex flex-col gap-1">
+            <div class="flex items-center gap-2.5 bg-slate-900/80 backdrop-blur-md border border-slate-800/80 px-3.5 py-2 rounded-xl shadow-lg">
+                <div class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse"></div>
+                <h1 class="text-sm sm:text-base font-semibold tracking-tight text-white">Estudio Paramétrico 3D <span class="text-amber-400 font-normal">| Lámpara Octo</span></h1>
+            </div>
+            <p class="text-[11px] text-slate-400 px-1 hidden sm:block">Arrastra para rotar • Rueda para zoom • Clic derecho para mover</p>
+        </div>
+
+        <!-- Barra de Herramientas de Vista (Superior Derecha) -->
+        <div class="absolute top-4 right-4 z-10 flex flex-wrap justify-end gap-1.5 max-w-[65vw]">
+            <button onclick="setCameraView('perspective')" class="view-btn bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md flex items-center gap-1.5" title="Vista 3D Colgada">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5"></path></svg>
+                <span>3D Colgada</span>
+            </button>
+            <button onclick="setCameraView('front')" class="view-btn bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md">
+                Frente
+            </button>
+            <button onclick="setCameraView('bottom')" class="view-btn bg-slate-900/85 hover:bg-slate-800 text-emerald-300 border border-emerald-500/40 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md" title="Mirar hacia arriba desde el aro hueco inferior">
+                Círculo Abajo (Interior)
+            </button>
+            <button onclick="setCameraView('puzzle2d')" class="view-btn bg-slate-900/85 hover:bg-slate-800 text-purple-300 border border-purple-500/40 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md" title="Inspeccionar Aro Puzzle y Distancia entre Ranuras">
+                Plano 2D Aro Puzzle
+            </button>
+            <button id="btn-wireframe" onclick="toggleWireframe()" class="bg-slate-900/85 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md flex items-center gap-1" title="Inspeccionar Uniones y Ranuras">
+                <svg class="w-3.5 h-3.5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+                <span class="hidden md:inline">Rayos X</span>
+            </button>
+            <button id="btn-dimensions" onclick="toggleDimensions()" class="bg-amber-500/20 text-amber-300 border border-amber-500/50 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md flex items-center gap-1" title="Mostrar/Ocultar Cotas 3D">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+                <span class="hidden md:inline">Cotas</span>
+            </button>
+        </div>
+
+        <!-- Etiquetas de Cotas Dinámicas en Pantalla (Overlay 2D proyectado desde 3D) -->
+        <div id="labels-overlay" class="absolute inset-0 pointer-events-none overflow-hidden z-0">
+            <div id="label-belly" class="absolute transform -translate-x-1/2 -translate-y-1/2 bg-slate-900/90 border border-amber-500/60 text-amber-300 text-[11px] font-mono px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+                Ø Panza: 540 mm
+            </div>
+            <div id="label-bottom" class="absolute transform -translate-x-1/2 -translate-y-1/2 bg-slate-900/90 border border-emerald-500/60 text-emerald-300 text-[11px] font-mono px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+                Ø Aro Hueco Abajo: 340 mm
+            </div>
+            <div id="label-height" class="absolute transform -translate-x-1/2 -translate-y-1/2 bg-slate-900/90 border border-sky-500/60 text-sky-300 text-[11px] font-mono px-2 py-0.5 rounded shadow-lg whitespace-nowrap">
+                Altura: 620 mm
+            </div>
+            <div id="label-spacing" class="absolute transform -translate-x-1/2 -translate-y-1/2 bg-purple-950/95 border border-purple-400 text-purple-200 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full shadow-lg whitespace-nowrap">
+                ↔ Separación Ranuras: 35.1 mm
+            </div>
+            <div id="label-ring-width" class="absolute transform -translate-x-1/2 -translate-y-1/2 bg-rose-950/95 border border-rose-400 text-rose-200 text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full shadow-lg whitespace-nowrap">
+                ↔ Grosor Aro: 22 mm
+            </div>
+        </div>
+
+        <!-- Barra Inferior Flotante: Control Rápido de Luz y Rotación -->
+        <div class="absolute bottom-4 left-4 right-4 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+            <div class="pointer-events-auto flex items-center gap-2 bg-slate-900/85 backdrop-blur-md border border-slate-800 px-3 py-1.5 rounded-xl shadow-lg">
+                <button id="btn-bulb" onclick="toggleBulb()" class="flex items-center gap-2 text-xs font-medium text-amber-300 hover:text-amber-200 transition">
+                    <span id="bulb-indicator" class="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                    <span>Foco Interior: <strong id="bulb-status-text">ENCENDIDO</strong></span>
+                </button>
+                <div class="h-4 w-[1px] bg-slate-700 mx-1"></div>
+                <button onclick="toggleAutoRotate()" class="text-xs font-medium text-slate-300 hover:text-white transition">
+                    <span id="rotate-text">Girar</span>
+                </button>
+                <div class="h-4 w-[1px] bg-slate-700 mx-1"></div>
+                <button onclick="resetDefaults()" class="text-xs font-medium text-slate-400 hover:text-amber-300 transition">
+                    Restaurar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Panel Lateral de Control Paramétrico -->
+    <aside class="w-full lg:w-[410px] h-[45vh] lg:h-full bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col z-20 shadow-2xl">
+        <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between bg-slate-900/95">
+            <div>
+                <h2 class="text-sm font-bold text-white tracking-tight">Parámetros de Fabricación</h2>
+                <p class="text-[11px] text-slate-400">Edición en tiempo real (escala 1:1 en mm)</p>
+            </div>
+            <span id="val-thickness-badge" class="text-xs font-mono font-bold text-amber-400 bg-amber-500/15 border border-amber-500/40 px-2.5 py-1 rounded-lg">
+                3.0 mm
+            </span>
+        </div>
+
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+
+            <!-- 1. GROSOR DEL MATERIAL Y ACABADO -->
+            <div class="space-y-3 bg-slate-800/45 border border-slate-700/70 rounded-xl p-3.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-amber-300">1. Grosor de Madera / Láser</h3>
+                    <span class="text-[10px] text-slate-400">Calibra las ranuras</span>
+                </div>
+                <div class="grid grid-cols-4 gap-2">
+                    <button type="button" data-val="2.5" onclick="setThickness(2.5)" class="thick-btn py-2 px-1 rounded-lg text-xs font-mono font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:border-amber-500/50 transition">2.5 mm</button>
+                    <button type="button" data-val="3" onclick="setThickness(3)" class="thick-btn py-2 px-1 rounded-lg text-xs font-mono font-semibold border border-amber-500 bg-amber-500/20 text-amber-300 shadow-sm transition">3 mm</button>
+                    <button type="button" data-val="4" onclick="setThickness(4)" class="thick-btn py-2 px-1 rounded-lg text-xs font-mono font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:border-amber-500/50 transition">4 mm</button>
+                    <button type="button" data-val="6" onclick="setThickness(6)" class="thick-btn py-2 px-1 rounded-lg text-xs font-mono font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:border-amber-500/50 transition">6 mm</button>
+                </div>
+
+                <!-- Acabado visual de madera -->
+                <div class="pt-1 flex items-center justify-between gap-2">
+                    <span class="text-[11px] text-slate-400">Acabado:</span>
+                    <div class="flex items-center gap-1.5">
+                        <button id="wood-birch" onclick="setWoodType('birch')" class="wood-btn px-2 py-1 rounded text-[11px] bg-[#dfb98a] text-slate-950 font-semibold ring-2 ring-amber-400">Abedul</button>
+                        <button id="wood-oak" onclick="setWoodType('oak')" class="wood-btn px-2 py-1 rounded text-[11px] bg-[#b98352] text-white font-medium opacity-75">Roble</button>
+                        <button id="wood-mdf" onclick="setWoodType('mdf')" class="wood-btn px-2 py-1 rounded text-[11px] bg-[#a6825c] text-white font-medium opacity-75">MDF</button>
+                        <button id="wood-walnut" onclick="setWoodType('walnut')" class="wood-btn px-2 py-1 rounded text-[11px] bg-[#633f24] text-white font-medium opacity-75">Nogal</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. ARO INFERIOR HUECO, SEGMENTOS PUZZLE Y VISTA EXPLOSIÓN -->
+            <div class="space-y-3.5 bg-slate-800/45 border border-emerald-500/30 rounded-xl p-3.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-emerald-300 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+                        Aro Inferior Hueco y Encastres Puzzle
+                    </h3>
+                    <span id="badge-ring-type" class="text-[10px] font-mono font-semibold text-emerald-300 bg-emerald-500/15 px-2 py-0.5 rounded border border-emerald-500/30">
+                        3 Arcos Puzzle
+                    </span>
+                </div>
+
+                <!-- Segmentación del Aro Inferior: 1 Pieza vs 3 Segmentos Puzzle -->
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" id="btn-seg-1" onclick="setRingSegments(1)" class="py-1.5 px-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition">
+                        1 Pieza Entera
+                    </button>
+                    <button type="button" id="btn-seg-3" onclick="setRingSegments(3)" class="py-1.5 px-2 rounded-lg text-xs font-medium border border-emerald-500 bg-emerald-500/20 text-emerald-200 shadow-sm transition">
+                        3 Segmentos Puzzle
+                    </button>
+                </div>
+
+                <!-- Slider Vista Explosión / Separar Uniones Puzzle -->
+                <div id="explosion-control-box">
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-explosion" class="text-xs font-medium text-amber-300 flex items-center gap-1">
+                            <span>Separar Uniones Puzzle (Explosión)</span>
+                        </label>
+                        <span id="val-explosion" class="text-xs font-mono font-bold text-amber-400">0%</span>
+                    </div>
+                    <input type="range" id="slider-explosion" min="0" max="100" step="1" value="0" class="w-full">
+                </div>
+
+                <!-- Diámetro del Círculo de Abajo -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-bottom" class="text-xs font-medium text-slate-200">Diámetro Exterior Aro Abajo</label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="input-bottom" min="160" max="700" step="1" value="340" class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right text-xs font-mono text-emerald-400 focus:outline-none focus:border-emerald-500">
+                            <span class="text-xs text-slate-400 font-mono">mm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="slider-bottom" min="160" max="700" step="1" value="340" class="w-full">
+                </div>
+
+                <!-- Ancho radial de la corona del aro inferior -->
+                <div class="bg-rose-950/25 border border-rose-500/35 rounded-lg p-2.5">
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-ring-width" class="text-xs font-semibold text-rose-300 flex items-center gap-1">
+                            <span>Grosor / Ancho Corona Aro</span>
+                        </label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="input-ring-width" min="8" max="65" step="1" value="22" class="w-16 bg-slate-900 border border-rose-500/50 rounded px-1.5 py-0.5 text-right text-xs font-mono font-bold text-rose-300 focus:outline-none focus:border-rose-400">
+                            <span class="text-xs text-slate-400 font-mono">mm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="slider-ring-width" min="8" max="65" step="1" value="22" class="w-full">
+                    <p class="text-[10px] text-slate-400 mt-1">Edita el grosor radial de la corona del aro inferior (borde exterior a interior).</p>
+                </div>
+            </div>
+
+            <!-- 3. SEPARACIÓN ENTRE RANURAS / UNIONES (COMO EN LA FLECHA DE LA IMAGEN) -->
+            <div class="space-y-3.5 bg-slate-800/45 border border-purple-500/30 rounded-xl p-3.5">
+                <div class="flex items-center justify-between">
+                    <h3 class="text-xs font-semibold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-purple-400"></span>
+                        Distancia entre Ranuras (Uniones)
+                    </h3>
+                    <span id="badge-slats" class="text-xs font-mono font-bold text-purple-300 bg-purple-500/15 px-2 py-0.5 rounded border border-purple-500/30">
+                        28 listones
+                    </span>
+                </div>
+
+                <!-- Modo de recálculo al editar la distancia en mm -->
+                <div>
+                    <label class="block text-[11px] text-slate-400 mb-1">Al cambiar la distancia (mm) entre ranuras:</label>
+                    <select id="select-spacing-mode" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-purple-500">
+                        <option value="keepDiameter">Mantener Diámetro Abajo y ajustar N° listones</option>
+                        <option value="keepCount">Mantener N° listones y ajustar Diámetro Abajo</option>
+                    </select>
+                </div>
+
+                <!-- Control directo en mm de la separación entre ranuras en el aro inferior -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-gap-bottom" class="text-xs font-medium text-purple-200">Separación Ranuras Abajo (Luz)</label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="input-gap-bottom" min="15" max="80" step="0.5" value="35.1" class="w-16 bg-slate-900 border border-purple-500/50 rounded px-1.5 py-0.5 text-right text-xs font-mono font-bold text-purple-300 focus:outline-none focus:border-purple-400">
+                            <span class="text-xs text-slate-400 font-mono">mm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="slider-gap-bottom" min="15" max="80" step="0.5" value="35.1" class="w-full">
+                </div>
+
+                <!-- Cantidad directa de Listones -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-slats" class="text-xs font-medium text-slate-200">Cantidad de Listones ("Palos Largos")</label>
+                        <span id="val-angle" class="text-xs font-mono text-slate-400">Paso: 12.86°</span>
+                    </div>
+                    <input type="range" id="slider-slats" min="12" max="54" step="1" value="28" class="w-full">
+                </div>
+
+                <!-- Indicadores en tiempo real de separación entre uniones -->
+                <div class="grid grid-cols-3 gap-2 pt-1">
+                    <div class="bg-slate-900/90 border border-purple-500/40 rounded-lg p-2 text-center">
+                        <div class="text-[10px] text-slate-400 uppercase">Luz Abajo</div>
+                        <div id="info-gap-bottom" class="text-xs font-mono font-bold text-purple-300 mt-0.5">35.1 mm</div>
+                        <div class="text-[9px] text-slate-500">entre ranuras</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-700/70 rounded-lg p-2 text-center">
+                        <div class="text-[10px] text-slate-400 uppercase">Luz Panza</div>
+                        <div id="info-gap-belly" class="text-xs font-mono font-bold text-amber-400 mt-0.5">57.5 mm</div>
+                        <div class="text-[9px] text-slate-500">máx. apertura</div>
+                    </div>
+                    <div class="bg-slate-900/90 border border-slate-700/70 rounded-lg p-2 text-center">
+                        <div class="text-[10px] text-slate-400 uppercase">Luz Cuello</div>
+                        <div id="info-gap-neck" class="text-xs font-mono font-bold text-emerald-400 mt-0.5">11.6 mm</div>
+                        <div class="text-[9px] text-slate-500">arriba</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 4. DIMENSIONES GENERALES DEL CUERPO -->
+            <div class="space-y-3.5 bg-slate-800/40 border border-slate-800 rounded-xl p-3.5">
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400">Dimensiones del Cuerpo</h3>
+
+                <!-- Ancho Máximo / Panza -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-belly" class="text-xs font-medium text-slate-200">Ancho Máximo (Panza)</label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="input-belly" min="280" max="950" step="1" value="540" class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right text-xs font-mono text-amber-400 focus:outline-none focus:border-amber-500">
+                            <span class="text-xs text-slate-400 font-mono">mm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="slider-belly" min="280" max="950" step="1" value="540" class="w-full">
+                </div>
+
+                <!-- Altura Total -->
+                <div>
+                    <div class="flex justify-between items-center mb-1">
+                        <label for="slider-height" class="text-xs font-medium text-slate-200">Altura Total Lámpara</label>
+                        <div class="flex items-center gap-1">
+                            <input type="number" id="input-height" min="350" max="950" step="10" value="620" class="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-right text-xs font-mono text-sky-400 focus:outline-none focus:border-sky-500">
+                            <span class="text-xs text-slate-400 font-mono">mm</span>
+                        </div>
+                    </div>
+                    <input type="range" id="slider-height" min="350" max="950" step="10" value="620" class="w-full">
+                </div>
+            </div>
+
+            <!-- 5. DETALLES DEL CUELLO Y LISTÓN (DESPLEGABLE / COMPACTO) -->
+            <details class="bg-slate-800/30 border border-slate-800 rounded-xl p-3.5 group">
+                <summary class="text-xs font-semibold uppercase tracking-wider text-slate-300 cursor-pointer flex items-center justify-between list-none">
+                    <span>Ajustes Finos (Cuello y Perfil del Listón)</span>
+                    <svg class="w-4 h-4 text-slate-400 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+                </summary>
+                <div class="space-y-3.5 mt-3.5 pt-3 border-t border-slate-800">
+                    <!-- Diámetro Cuello Superior -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300">Diámetro Cuello Superior</span>
+                            <span id="val-neck-dia" class="font-mono text-amber-400">130 mm</span>
+                        </div>
+                        <input type="range" id="slider-neck-dia" min="90" max="240" step="5" value="130" class="w-full">
+                    </div>
+
+                    <!-- Altura Cuello Superior -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300">Altura del Cuello</span>
+                            <span id="val-neck-height" class="font-mono text-amber-400">150 mm</span>
+                        </div>
+                        <input type="range" id="slider-neck-height" min="60" max="260" step="5" value="150" class="w-full">
+                    </div>
+
+                    <!-- Ancho radial de la costilla -->
+                    <div>
+                        <div class="flex justify-between text-xs mb-1">
+                            <span class="text-slate-300">Ancho del Listón (Fondo radial)</span>
+                            <span id="val-slat-width" class="font-mono text-amber-400">20 mm</span>
+                        </div>
+                        <input type="range" id="slider-slat-width" min="12" max="40" step="1" value="20" class="w-full">
+                    </div>
+                </div>
+            </details>
+
+            <!-- 6. FICHA TÉCNICA RESUMIDA -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-xl p-3.5 text-xs space-y-1.5">
+                <div class="font-semibold text-slate-300 mb-1 flex items-center justify-between">
+                    <span>Resumen Técnico para Corte</span>
+                    <span class="text-[10px] text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded">Listo para Láser</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                    <span>Piezas totales a cortar:</span>
+                    <span id="summary-pieces" class="font-mono text-slate-200">28 listones + 3 arcos puzzle + 2 aros cuello</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                    <span>Ranura de encastre (hembra):</span>
+                    <span id="summary-slot" class="font-mono text-amber-400">3.0 mm × 7.5 mm</span>
+                </div>
+                <div class="flex justify-between text-slate-400">
+                    <span>Abertura libre interior abajo:</span>
+                    <span id="summary-bottom-hole" class="font-mono text-emerald-400">Ø 296 mm (hueco)</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Pie del Panel: Botón de Exportación SVG -->
+        <div class="p-4 border-t border-slate-800 bg-slate-900">
+            <button onclick="exportLaserSVG()" class="w-full py-3 px-4 bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-bold text-xs sm:text-sm rounded-xl shadow-lg shadow-amber-500/20 transition transform active:scale-[0.99] flex items-center justify-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+                <span>Descargar Planos Corte Láser (.SVG)</span>
+            </button>
+        </div>
+    </aside>
+
+    <!-- Notificación Toast (sin alert) -->
+    <div id="toast-msg" class="fixed bottom-6 left-1/2 transform -translate-x-1/2 translate-y-20 opacity-0 transition-all duration-300 z-50 bg-slate-800 border border-amber-500/60 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-medium flex items-center gap-2 pointer-events-none">
+        <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+        <span id="toast-text">Archivo SVG descargado correctamente</span>
+    </div>
+
+    <script>
+        /**
+         * CONFIGURACIÓN PARAMÉTRICA GLOBAL (Unidades en milímetros)
+         */
+        const defaultParams = {
+            thickness: 3.0,          // Grosor del material: 2.5, 3, 4, 6 mm
+            bellyDiameter: 540,      // Ancho máximo (panza) en mm
+            bottomDiameter: 340,     // Diámetro exterior del aro hueco de abajo en mm
+            bottomRingWidth: 22,     // Ancho radial de la corona del aro inferior en mm
+            ringSegments: 3,         // 1 pieza entera o 3 segmentos unidos por puzzle
+            explosionFactor: 0,      // 0% a 100% separación radial de los arcos puzzle
+            spacingMode: 'keepDiameter', // 'keepDiameter' | 'keepCount'
+            totalHeight: 620,        // Altura total en mm
+            slatCount: 28,           // Cantidad de costillas ("palos largos")
+            neckDiameter: 130,       // Diámetro del cuello superior en mm
+            neckHeight: 150,         // Altura de la sección cilíndrica superior en mm
+            slatWidth: 20,           // Profundidad radial de cada costilla en mm
+            woodType: 'birch',       // Tipo de madera: birch, oak, mdf, walnut
+            bulbOn: true,            // Foco interior encendido
+            wireframe: false,        // Modo rayos X
+            showDimensions: true,    // Mostrar cotas 3D
+            autoRotate: false        // Rotación automática
+        };
+
+        let params = { ...defaultParams };
+
+        // Variables de Three.js
+        let scene, camera, renderer, controls;
+        let lampGroup, ribsGroup, ringsGroup, bulbGroup, dimensionsGroup;
+        let bulbLight, bulbMesh, filamentMat;
+        let woodMaterial, darkEdgeMaterial, ringMaterial, puzzleJointMaterial;
+        let woodTextures = {};
+
+        // Puntos 3D de referencia para proyectar etiquetas HTML
+        let dimAnchors = {
+            belly: new THREE.Vector3(),
+            bottom: new THREE.Vector3(),
+            height: new THREE.Vector3(),
+            spacing: new THREE.Vector3(),
+            ringWidth: new THREE.Vector3()
+        };
+
+        /**
+         * INICIALIZACIÓN AL CARGAR LA VENTANA
+         */
+        window.onload = function () {
+            initThree();
+            generateWoodTextures();
+            updateMaterials();
+            rebuildLamp();
+            setupEventListeners();
+            animate();
+        };
+
+        /**
+         * CONFIGURACIÓN DE ESCENA, CÁMARA, LUCES Y CONTROLES
+         */
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x090d16, 0.00045);
+
+            // Cámara en perspectiva (unidades = mm)
+            camera = new THREE.PerspectiveCamera(40, container.clientWidth / container.clientHeight, 10, 8000);
+            camera.position.set(780, 120, 880);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(container.clientWidth, container.clientHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            // OrbitControls para rotar, hacer zoom y mover
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.minDistance = 220;
+            controls.maxDistance = 2600;
+            controls.target.set(0, -20, 0);
+
+            // Iluminación Ambiental y de Estudio
+            const hemiLight = new THREE.HemisphereLight(0xfff5e4, 0x1e293b, 0.75);
+            scene.add(hemiLight);
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            keyLight.position.set(500, 900, 600);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 1024;
+            keyLight.shadow.mapSize.height = 1024;
+            keyLight.shadow.camera.near = 100;
+            keyLight.shadow.camera.far = 2500;
+            const d = 600;
+            keyLight.shadow.camera.left = -d;
+            keyLight.shadow.camera.right = d;
+            keyLight.shadow.camera.top = d;
+            keyLight.shadow.camera.bottom = -d;
+            scene.add(keyLight);
+
+            const rimLight = new THREE.DirectionalLight(0x93c5fd, 0.35);
+            rimLight.position.set(-600, 200, -500);
+            scene.add(rimLight);
+
+            // Grilla de referencia sutil en el suelo virtual
+            const gridHelper = new THREE.GridHelper(1400, 28, 0x334155, 0x1e293b);
+            gridHelper.position.y = -480;
+            scene.add(gridHelper);
+
+            // Grupos contenedores de la lámpara
+            lampGroup = new THREE.Group();
+            ribsGroup = new THREE.Group();
+            ringsGroup = new THREE.Group();
+            bulbGroup = new THREE.Group();
+            dimensionsGroup = new THREE.Group();
+
+            lampGroup.add(ribsGroup);
+            lampGroup.add(ringsGroup);
+            lampGroup.add(bulbGroup);
+            scene.add(lampGroup);
+            scene.add(dimensionsGroup);
+
+            // Manejo de redimensionamiento
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function onWindowResize() {
+            const container = document.getElementById('canvas-container');
+            if (!container) return;
+            camera.aspect = container.clientWidth / container.clientHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(container.clientWidth, container.clientHeight);
+        }
+
+        /**
+         * GENERACIÓN PROCEDURAL DE TEXTURAS DE MADERA (Canvas 2D -> Three.Texture)
+         */
+        function generateWoodTextures() {
+            const presets = {
+                birch:  { base: '#dfb98a', grain: '#c69863', dark: '#8c5e32' },
+                oak:    { base: '#b98352', grain: '#966235', dark: '#5e3919' },
+                mdf:    { base: '#a6825c', grain: '#8c6a47', dark: '#4d3722' },
+                walnut: { base: '#633f24', grain: '#472b16', dark: '#29170a' }
+            };
+
+            Object.keys(presets).forEach(key => {
+                const { base, grain, dark } = presets[key];
+                const canvas = document.createElement('canvas');
+                canvas.width = 512;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+
+                ctx.fillStyle = base;
+                ctx.fillRect(0, 0, 512, 512);
+
+                // Vetas longitudinales suaves
+                for (let i = 0; i < 160; i++) {
+                    ctx.strokeStyle = i % 3 === 0 ? dark : grain;
+                    ctx.globalAlpha = 0.08 + Math.random() * 0.12;
+                    ctx.lineWidth = 1 + Math.random() * 3;
+                    ctx.beginPath();
+                    let x = Math.random() * 512;
+                    ctx.moveTo(x, 0);
+                    for (let y = 0; y <= 512; y += 32) {
+                        x += Math.sin(y * 0.02 + i) * 2.5;
+                        ctx.lineTo(x, y);
+                    }
+                    ctx.stroke();
+                }
+
+                const texture = new THREE.CanvasTexture(canvas);
+                texture.wrapS = THREE.RepeatWrapping;
+                texture.wrapT = THREE.RepeatWrapping;
+                woodTextures[key] = texture;
+            });
+        }
+
+        /**
+         * ACTUALIZACIÓN DE MATERIALES SEGÚN ACABADO Y MODO RAYOS X
+         */
+        function updateMaterials() {
+            const tex = woodTextures[params.woodType];
+            const laserEdgeColors = {
+                birch: 0x5c3a1d,
+                oak: 0x3d240f,
+                mdf: 0x2b1b0e,
+                walnut: 0x1a0e05
+            };
+
+            woodMaterial = new THREE.MeshStandardMaterial({
+                map: tex,
+                roughness: 0.62,
+                metalness: 0.04,
+                wireframe: params.wireframe
+            });
+
+            // Borde oscuro simulando el quemado característico del corte láser
+            darkEdgeMaterial = new THREE.MeshStandardMaterial({
+                color: laserEdgeColors[params.woodType],
+                roughness: 0.85,
+                metalness: 0.05,
+                wireframe: params.wireframe
+            });
+
+            ringMaterial = new THREE.MeshStandardMaterial({
+                map: tex,
+                color: 0xe6ccb2,
+                roughness: 0.55,
+                metalness: 0.05,
+                wireframe: params.wireframe
+            });
+
+            puzzleJointMaterial = new THREE.MeshStandardMaterial({
+                map: tex,
+                color: 0xf3d5b5,
+                roughness: 0.5,
+                metalness: 0.06,
+                wireframe: params.wireframe
+            });
+        }
+
+        function bindSliderAndInput(sliderId, inputId, callback) {
+            const slider = document.getElementById(sliderId);
+            const input = document.getElementById(inputId);
+
+            slider.addEventListener('input', (e) => {
+                const val = parseFloat(e.target.value);
+                input.value = val;
+                callback(val);
+            });
+
+            input.addEventListener('change', (e) => {
+                let val = parseFloat(e.target.value);
+                const min = parseFloat(slider.min);
+                const max = parseFloat(slider.max);
+                if (isNaN(val)) val = min;
+                val = Math.max(min, Math.min(max, val));
+                input.value = val;
+                slider.value = val;
+                callback(val);
+            });
+        }
+
+        // Selección exacta de grosor: 2.5 - 3 - 4 - 6 mm
+        function setThickness(val) {
+            params.thickness = val;
+            document.querySelectorAll('.thick-btn').forEach(btn => {
+                const btnVal = parseFloat(btn.getAttribute('data-val'));
+                if (btnVal === val) {
+                    btn.className = 'thick-btn py-2 px-1 rounded-lg text-xs font-mono font-semibold border border-amber-500 bg-amber-500/20 text-amber-300 shadow-sm transition';
+                } else {
+                    btn.className = 'thick-btn py-2 px-1 rounded-lg text-xs font-mono font-semibold border border-slate-700 bg-slate-800 text-slate-300 hover:border-amber-500/50 transition';
+                }
+            });
+            rebuildLamp();
+        }
+
+        function setWoodType(type) {
+            params.woodType = type;
+            document.querySelectorAll('.wood-btn').forEach(b => {
+                b.classList.remove('ring-2', 'ring-amber-400');
+                b.classList.add('opacity-75');
+            });
+            const activeBtn = document.getElementById(`wood-${type}`);
+            activeBtn.classList.add('ring-2', 'ring-amber-400');
+            activeBtn.classList.remove('opacity-75');
+
+            updateMaterials();
+            rebuildLamp();
+        }
+
+        function toggleBulb() {
+            params.bulbOn = !params.bulbOn;
+            const statusText = document.getElementById('bulb-status-text');
+            const indicator = document.getElementById('bulb-indicator');
+
+            if (params.bulbOn) {
+                statusText.textContent = 'ENCENDIDO';
+                indicator.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]';
+            } else {
+                statusText.textContent = 'APAGADO';
+                indicator.className = 'w-2.5 h-2.5 rounded-full bg-slate-600';
+            }
+            rebuildLamp();
+        }
+
+        function toggleAutoRotate() {
+            params.autoRotate = !params.autoRotate;
+            const txt = document.getElementById('rotate-text');
+            txt.textContent = params.autoRotate ? 'Pausar' : 'Girar';
+            txt.classList.toggle('text-amber-400', params.autoRotate);
+        }
+
+        function toggleWireframe() {
+            params.wireframe = !params.wireframe;
+            const btn = document.getElementById('btn-wireframe');
+            if (params.wireframe) {
+                btn.classList.add('border-sky-400', 'text-sky-300', 'bg-sky-500/20');
+            } else {
+                btn.classList.remove('border-sky-400', 'text-sky-300', 'bg-sky-500/20');
+            }
+            updateMaterials();
+            rebuildLamp();
+        }
+
+        function toggleDimensions() {
+            params.showDimensions = !params.showDimensions;
+            const btn = document.getElementById('btn-dimensions');
+            if (params.showDimensions) {
+                btn.className = 'bg-amber-500/20 text-amber-300 border border-amber-500/50 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md flex items-center gap-1';
+            } else {
+                btn.className = 'bg-slate-900/85 hover:bg-slate-800 text-slate-300 border border-slate-700/70 backdrop-blur-md px-2.5 py-1.5 rounded-lg text-xs font-medium transition shadow-md flex items-center gap-1';
+            }
+            rebuildLamp();
+        }
+
+        function setCameraView(view) {
+            params.autoRotate = false;
+            document.getElementById('rotate-text').textContent = 'Girar';
+            lampGroup.rotation.y = 0;
+            controls.target.set(0, 0, 0);
+
+            const dist = Math.max(params.totalHeight, params.bellyDiameter) * 1.65;
+            switch (view) {
+                case 'perspective':
+                    camera.position.set(dist * 0.72, dist * 0.15, dist * 0.82);
+                    break;
+                case 'front':
+                    camera.position.set(0, 0, dist * 1.05);
+                    break;
+                case 'bottom':
+                    camera.position.set(0, -dist * 1.05, 10);
+                    break;
+                case 'top':
+                    camera.position.set(0, dist * 1.05, 10);
+                    break;
+            }
+            controls.update();
+        }
+
+        function resetDefaults() {
+            params = { ...defaultParams };
+            document.getElementById('slider-belly').value = params.bellyDiameter;
+            document.getElementById('input-belly').value = params.bellyDiameter;
+            document.getElementById('slider-bottom').value = params.bottomDiameter;
+            document.getElementById('input-bottom').value = params.bottomDiameter;
+            document.getElementById('slider-height').value = params.totalHeight;
+            document.getElementById('input-height').value = params.totalHeight;
+            document.getElementById('slider-slats').value = params.slatCount;
+            document.getElementById('slider-neck-dia').value = params.neckDiameter;
+            document.getElementById('val-neck-dia').textContent = `${params.neckDiameter} mm`;
+            document.getElementById('slider-neck-height').value = params.neckHeight;
+            document.getElementById('val-neck-height').textContent = `${params.neckHeight} mm`;
+            document.getElementById('slider-slat-width').value = params.slatWidth;
+            document.getElementById('val-slat-width').textContent = `${params.slatWidth} mm`;
+
+            setThickness(params.thickness);
+            setWoodType(params.woodType);
+            setCameraView('perspective');
+            showToast('Parámetros restaurados a valores iniciales');
+        }
+
+        /**
+         * RECONSTRUCCIÓN COMPLETA DEL MODELO 3D DE LA LÁMPARA
+         */
+        function rebuildLamp() {
+            // Limpiar geometrías previas para liberar memoria
+            clearGroup(ribsGroup);
+            clearGroup(ringsGroup);
+            clearGroup(bulbGroup);
+            clearGroup(dimensionsGroup);
+
+            const outerPts = computeProfilePoints(72);
+            const w = params.slatWidth;
+            const thickness = params.thickness;
+
+            // Construir la forma 2D cerrada de una costilla (perfil exterior e interior desplazado por normales)
+            const innerPts = [];
+            for (let i = 0; i < outerPts.length; i++) {
+                const prev = outerPts[Math.max(0, i - 1)];
+                const next = outerPts[Math.min(outerPts.length - 1, i + 1)];
+                const tangent = new THREE.Vector2().subVectors(next, prev).normalize();
+                // Normal apuntando hacia el interior (hacia el eje Y)
+                const normal = new THREE.Vector2(tangent.y, -tangent.x);
+                const rInner = Math.max(15, outerPts[i].x + normal.x * w);
+                const yInner = outerPts[i].y + normal.y * w;
+                innerPts.push(new THREE.Vector2(rInner, yInner));
+            }
+
+            const ribShape = new THREE.Shape();
+            ribShape.moveTo(outerPts[0].x, outerPts[0].y);
+            for (let i = 1; i < outerPts.length; i++) {
+                ribShape.lineTo(outerPts[i].x, outerPts[i].y);
+            }
+            for (let i = innerPts.length - 1; i >= 0; i--) {
+                ribShape.lineTo(innerPts[i].x, innerPts[i].y);
+            }
+            ribShape.closePath();
+
+            // Extrusión con el grosor exacto seleccionado (2.5, 3, 4, 6 mm)
+            const extrudeSettings = {
+                steps: 1,
+                depth: thickness,
+                bevelEnabled: false,
+                curveSegments: 24
+            };
+
+            const ribGeo = new THREE.ExtrudeGeometry(ribShape, extrudeSettings);
+            // Centrar el grosor en el eje Z local (de -thickness/2 a +thickness/2)
+            ribGeo.translate(0, 0, -thickness / 2);
+
+            // Crear las N costillas distribuidas radialmente alrededor del eje Y
+            const count = params.slatCount;
+            const angleStep = (Math.PI * 2) / count;
+            const explodeShift = (params.explosionFactor / 100) * 55;
+
+            // Calcular los 3 ángulos exactos de corte puzzle (siempre en el punto medio exacto entre dos ranuras)
+            const puzzleAngles = [0, 1, 2].map(s => {
+                const slotIdx = Math.floor((s * count) / 3);
+                return (slotIdx + 0.5) * angleStep;
+            });
+
+            for (let i = 0; i < count; i++) {
+                const angle = i * angleStep;
+                const ribMesh = new THREE.Mesh(ribGeo, [woodMaterial, darkEdgeMaterial]);
+                ribMesh.rotation.y = angle;
+                // Si hay explosión activa, desplazar las costillas junto con el segmento puzzle al que pertenecen
+                if (explodeShift > 0 && params.ringSegments === 3) {
+                    let normA = angle % (Math.PI * 2);
+                    if (normA < puzzleAngles[0]) normA += Math.PI * 2;
+                    let segIdx = 0;
+                    if (normA >= puzzleAngles[0] && normA < puzzleAngles[1]) segIdx = 0;
+                    else if (normA >= puzzleAngles[1] && normA < puzzleAngles[2]) segIdx = 1;
+                    else segIdx = 2;
+
+                    const aStart = puzzleAngles[segIdx];
+                    const aEnd = segIdx < 2 ? puzzleAngles[segIdx + 1] : puzzleAngles[0] + Math.PI * 2;
+                    const segCenterAngle = (aStart + aEnd) * 0.5;
+                    ribMesh.position.x = Math.cos(segCenterAngle) * (explodeShift * 0.45);
+                    ribMesh.position.z = Math.sin(segCenterAngle) * (explodeShift * 0.45);
+                }
+                ribMesh.castShadow = true;
+                ribMesh.receiveShadow = true;
+                ribsGroup.add(ribMesh);
+            }
+
+            // CONSTRUIR LOS ANILLOS HORIZONTALES HUECOS DE UNIÓN
+            const yTop = params.totalHeight / 2;
+            const yBottom = -params.totalHeight / 2;
+            const rNeck = params.neckDiameter / 2;
+            const rBottom = params.bottomDiameter / 2;
+
+            // Anillo 1: Superior del cuello (hueco para paso de cable)
+            const ring1Y = yTop - Math.min(28, params.neckHeight * 0.22);
+            createSlottedRing(rNeck, ring1Y, w * 1.15, thickness, count);
+
+            // Anillo 2: Inferior del cuello (donde empieza a abrirse la panza)
+            const ring2Y = yTop - params.neckHeight + 12;
+            createSlottedRing(rNeck, ring2Y, w * 1.15, thickness, count);
+
+            // Anillo 3: ARO INFERIOR HUECO (1 pieza entera o 3 segmentos con encastre puzzle como en la imagen)
+            const ring3Y = yBottom + thickness / 2 + 2;
+            if (params.ringSegments === 1) {
+                createSlottedRing(rBottom, ring3Y, params.bottomRingWidth, thickness, count);
+            } else {
+                createSegmentedPuzzleRing(rBottom, ring3Y, params.bottomRingWidth, thickness, count, 3, explodeShift);
+            }
+
+            // CONSTRUIR CABLE, PORTALÁMPARAS Y FOCO LED INTERIOR
+            buildBulbAndCord(yTop, ring2Y);
+
+            // ACTUALIZAR CÁLCULOS TÉCNICOS Y COTAS VISUALES
+            updateTechnicalMetrics(outerPts);
+            build3DDimensions(outerPts);
+        }
+
+        /**
+         * CREA UN ANILLO HORIZONTAL ENTERO HUECO CON MUESCAS EXTERIORES PARA LAS COSTILLAS
+         */
+        function createSlottedRing(outerRadius, yPos, radialWidth, thickness, slotCount) {
+            const innerRadius = Math.max(20, outerRadius - radialWidth);
+            const slotDepth = radialWidth * 0.36;
+            const slotHalfAngle = Math.asin(Math.min(0.45, (thickness / 2) / outerRadius));
+
+            const ringShape = new THREE.Shape();
+            const step = (Math.PI * 2) / slotCount;
+
+            for (let i = 0; i < slotCount; i++) {
+                const aCenter = i * step;
+                const aStart = aCenter - slotHalfAngle;
+                const aEnd = aCenter + slotHalfAngle;
+                const prevEnd = (i === 0) ? (Math.PI * 2 - step + slotHalfAngle) : ((i - 1) * step + slotHalfAngle);
+
+                if (i === 0) {
+                    ringShape.moveTo(Math.cos(aStart) * outerRadius, Math.sin(aStart) * outerRadius);
+                } else {
+                    ringShape.absarc(0, 0, outerRadius, prevEnd, aStart, false);
+                }
+
+                const rSlotBottom = outerRadius - slotDepth;
+                ringShape.lineTo(Math.cos(aStart) * rSlotBottom, Math.sin(aStart) * rSlotBottom);
+                ringShape.lineTo(Math.cos(aEnd) * rSlotBottom, Math.sin(aEnd) * rSlotBottom);
+                ringShape.lineTo(Math.cos(aEnd) * outerRadius, Math.sin(aEnd) * outerRadius);
+            }
+            ringShape.absarc(0, 0, outerRadius, slotHalfAngle, Math.PI * 2 - slotHalfAngle, false);
+
+            // Agujero central completamente hueco
+            const holePath = new THREE.Path();
+            holePath.absarc(0, 0, innerRadius, 0, Math.PI * 2, true);
+            ringShape.holes.push(holePath);
+
+            const ringGeo = new THREE.ExtrudeGeometry(ringShape, {
+                depth: thickness,
+                bevelEnabled: false,
+                curveSegments: 32
+            });
+            ringGeo.rotateX(Math.PI / 2);
+            ringGeo.translate(0, yPos + thickness / 2, 0);
+
+            const ringMesh = new THREE.Mesh(ringGeo, [ringMaterial, darkEdgeMaterial]);
+            ringMesh.castShadow = true;
+            ringMesh.receiveShadow = true;
+            ringsGroup.add(ringMesh);
+        }
+
+        /**
+         * CREA EL ARO INFERIOR HUECO DIVIDIDO EN 3 SEGMENTOS CON ENCASTRES TIPO PUZZLE / COLA DE MILANO
+         * Garantiza que cada corte puzzle quede exactamente en el centro entre dos ranuras (sin cruces ni colisiones).
+         */
+        function createSegmentedPuzzleRing(outerRadius, yPos, radialWidth, thickness, totalSlots, segmentCount = 3, explodeDistance = 0) {
+            const innerRadius = Math.max(24, outerRadius - radialWidth);
+            const slotDepth = radialWidth * 0.35;
+            const slotHalfAngle = Math.asin(Math.min(0.45, (thickness / 2) / outerRadius));
+            const slotStep = (Math.PI * 2) / totalSlots;
+
+            // Puntos auxiliares de encastre tipo puzzle (diente en T / cola de milano) en un ángulo dado
+            const getPuzzleJointPoints = (angle, isMale) => {
+                const dir = new THREE.Vector2(Math.cos(angle), Math.sin(angle));
+                const tan = new THREE.Vector2(-Math.sin(angle), Math.cos(angle));
+                const sign = isMale ? 1 : -1;
+
+                const rMid = (outerRadius + innerRadius) * 0.5;
+                const neckHalf = radialWidth * 0.14;
+                const headHalf = radialWidth * 0.27;
+                // Limitar profundidad tangencial para no acercarse jamás a las ranuras vecinas
+                const maxSafeTangential = Math.max(2.5, (outerRadius * slotStep - thickness) * 0.28);
+                const depth = Math.min(10, radialWidth * 0.44, maxSafeTangential);
+
+                const pOuter = dir.clone().multiplyScalar(outerRadius);
+                const pShoulderOut = dir.clone().multiplyScalar(rMid + neckHalf);
+                const pNeckOut = pShoulderOut.clone().addScaledVector(tan, sign * depth * 0.45);
+                const pHeadOut = dir.clone().multiplyScalar(rMid + headHalf).addScaledVector(tan, sign * depth * 0.45);
+                const pTipOut = dir.clone().multiplyScalar(rMid + headHalf).addScaledVector(tan, sign * depth);
+                const pTipIn = dir.clone().multiplyScalar(rMid - headHalf).addScaledVector(tan, sign * depth);
+                const pHeadIn = dir.clone().multiplyScalar(rMid - headHalf).addScaledVector(tan, sign * depth * 0.45);
+                const pNeckIn = dir.clone().multiplyScalar(rMid - neckHalf).addScaledVector(tan, sign * depth * 0.45);
+                const pShoulderIn = dir.clone().multiplyScalar(rMid - neckHalf);
+                const pInner = dir.clone().multiplyScalar(innerRadius);
+
+                return [pOuter, pShoulderOut, pNeckOut, pHeadOut, pTipOut, pTipIn, pHeadIn, pNeckIn, pShoulderIn, pInner];
+            };
+
+            // Posicionar cada una de las 3 uniones puzzle en el punto medio exacto entre dos ranuras consecutivas
+            const jointAngles = [];
+            for (let s = 0; s < segmentCount; s++) {
+                const slotIdx = Math.floor((s * totalSlots) / segmentCount);
+                jointAngles.push((slotIdx + 0.5) * slotStep);
+            }
+
+            for (let s = 0; s < segmentCount; s++) {
+                const baseStart = jointAngles[s];
+                const baseEnd = (s + 1 < segmentCount) ? jointAngles[s + 1] : (jointAngles[0] + Math.PI * 2);
+
+                const shape = new THREE.Shape();
+
+                // 1. Borde inicial: diente MACHO sobresaliendo hacia -tan
+                const startJoint = getPuzzleJointPoints(baseStart, false);
+                shape.moveTo(startJoint[startJoint.length - 1].x, startJoint[startJoint.length - 1].y);
+                for (let k = startJoint.length - 2; k >= 0; k--) {
+                    shape.lineTo(startJoint[k].x, startJoint[k].y);
+                }
+
+                // 2. Arco exterior con las ranuras rectangulares para las costillas que caen dentro de este segmento
+                let currentAngle = baseStart;
+                const slotsInSeg = [];
+                for (let i = 0; i < totalSlots; i++) {
+                    let aSlot = i * slotStep;
+                    while (aSlot < baseStart) aSlot += Math.PI * 2;
+                    if (aSlot > baseStart + 0.01 && aSlot < baseEnd - 0.01) {
+                        slotsInSeg.push(aSlot);
+                    }
+                }
+                slotsInSeg.sort((a, b) => a - b);
+
+                slotsInSeg.forEach(aSlot => {
+                    const aS = aSlot - slotHalfAngle;
+                    const aE = aSlot + slotHalfAngle;
+                    shape.absarc(0, 0, outerRadius, currentAngle, aS, false);
+                    const rSlotBot = outerRadius - slotDepth;
+                    shape.lineTo(Math.cos(aS) * rSlotBot, Math.sin(aS) * rSlotBot);
+                    shape.lineTo(Math.cos(aE) * rSlotBot, Math.sin(aE) * rSlotBot);
+                    shape.lineTo(Math.cos(aE) * outerRadius, Math.sin(aE) * outerRadius);
+                    currentAngle = aE;
+                });
+                shape.absarc(0, 0, outerRadius, currentAngle, baseEnd, false);
+
+                // 3. Borde final: cavidad HEMBRA hacia -tan para recibir el macho del siguiente arco
+                const endJoint = getPuzzleJointPoints(baseEnd, false);
+                for (let k = 1; k < endJoint.length; k++) {
+                    shape.lineTo(endJoint[k].x, endJoint[k].y);
+                }
+
+                // 4. Arco interior liso (centro completamente hueco)
+                shape.absarc(0, 0, innerRadius, baseEnd, baseStart, true);
+                shape.closePath();
+
+                const segGeo = new THREE.ExtrudeGeometry(shape, {
+                    depth: thickness,
+                    bevelEnabled: false,
+                    curveSegments: 28
+                });
+                segGeo.rotateX(Math.PI / 2);
+                segGeo.translate(0, yPos + thickness / 2, 0);
+
+                const segMesh = new THREE.Mesh(segGeo, [puzzleJointMaterial, darkEdgeMaterial]);
+                segMesh.castShadow = true;
+                segMesh.receiveShadow = true;
+
+                // Desplazamiento radial si el usuario activa el slider "Separar Uniones Puzzle"
+                if (explodeDistance > 0) {
+                    const midAngle = (baseStart + baseEnd) * 0.5;
+                    segMesh.position.x = Math.cos(midAngle) * explodeDistance;
+                    segMesh.position.z = Math.sin(midAngle) * explodeDistance;
+                }
+
+                ringsGroup.add(segMesh);
+            }
+        }
+        /**
+         * CONSTRUYE LÍNEAS DE COTA 3D Y ACTUALIZA LOS ANCLAJES DE ETIQUETAS
+         * Incluye la cota curva con flechas marcando la distancia entre dos ranuras consecutivas (como en la imagen)
+         */
+        function build3DDimensions(outerPts) {
+            dimensionsGroup.visible = params.showDimensions;
+            if (!params.showDimensions) return;
+
+            let maxR = 0;
+            let maxRY = 0;
+            outerPts.forEach(p => {
+                if (p.x > maxR) {
+                    maxR = p.x;
+                    maxRY = p.y;
+                }
+            });
+
+            const yTop = params.totalHeight / 2;
+            const yBottom = -params.totalHeight / 2;
+            const rBottom = params.bottomDiameter / 2;
+
+            // 1. Cota Diámetro Panza (Ámbar)
+            addDimensionLine(
+                new THREE.Vector3(-maxR, maxRY, 0),
+                new THREE.Vector3(maxR, maxRY, 0),
+                0xf59e0b
+            );
+            dimAnchors.belly.set(0, maxRY + 18, 0);
+
+            // 2. Cota Diámetro Aro Hueco de Abajo (Esmeralda)
+            addDimensionLine(
+                new THREE.Vector3(-rBottom, yBottom - 14, 0),
+                new THREE.Vector3(rBottom, yBottom - 14, 0),
+                0x10b981
+            );
+            dimAnchors.bottom.set(0, yBottom - 30, 0);
+
+            // 3. Cota Altura Total (Celeste)
+            const xOffset = maxR + 55;
+            addDimensionLine(
+                new THREE.Vector3(xOffset, yBottom, 0),
+                new THREE.Vector3(xOffset, yTop, 0),
+                0x38bdf8
+            );
+            dimAnchors.height.set(xOffset + 15, 0, 0);
+
+            // 4. Cota Curva Exterior con Topes entre dos ranuras consecutivas del aro inferior (como la flecha de la imagen)
+            const slotHalfAngle = Math.asin(Math.min(0.45, (params.thickness / 2) / rBottom));
+            const stepAngle = (Math.PI * 2) / params.slatCount;
+            // Elegir un par de ranuras visible en el cuadrante superior derecho del aro
+            const idx = Math.max(1, Math.round(params.slatCount * 0.14));
+            const a1 = idx * stepAngle + slotHalfAngle;
+            const a2 = (idx + 1) * stepAngle - slotHalfAngle;
+            const rDim = rBottom + 16;
+
+            const arcPts = [];
+            const arcSteps = 16;
+            for (let i = 0; i <= arcSteps; i++) {
+                const a = a1 + (a2 - a1) * (i / arcSteps);
+                arcPts.push(new THREE.Vector3(Math.cos(a) * rDim, yBottom, Math.sin(a) * rDim));
+            }
+            const arcGeo = new THREE.BufferGeometry().setFromPoints(arcPts);
+            const arcMat = new THREE.LineBasicMaterial({ color: 0xc084fc });
+            dimensionsGroup.add(new THREE.Line(arcGeo, arcMat));
+
+            // Líneas testigo radiales en los extremos de ambas ranuras (igual que el dibujo técnico de referencia)
+            const tick1A = new THREE.Vector3(Math.cos(a1) * (rBottom + 3), yBottom, Math.sin(a1) * (rBottom + 3));
+            const tick1B = new THREE.Vector3(Math.cos(a1) * (rDim + 8), yBottom, Math.sin(a1) * (rDim + 8));
+            const tick2A = new THREE.Vector3(Math.cos(a2) * (rBottom + 3), yBottom, Math.sin(a2) * (rBottom + 3));
+            const tick2B = new THREE.Vector3(Math.cos(a2) * (rDim + 8), yBottom, Math.sin(a2) * (rDim + 8));
+            dimensionsGroup.add(
+                new THREE.Line(new THREE.BufferGeometry().setFromPoints([tick1A, tick1B]), arcMat),
+                new THREE.Line(new THREE.BufferGeometry().setFromPoints([tick2A, tick2B]), arcMat)
+            );
+
+            const midA = (a1 + a2) * 0.5;
+            dimAnchors.spacing.set(Math.cos(midA) * (rDim + 28), yBottom - 6, Math.sin(midA) * (rDim + 28));
+
+            // 5. Cota Radial del Grosor / Ancho de Corona del Aro Inferior (en el lado izquierdo, como la flecha roja de la imagen)
+            const rInner = Math.max(24, rBottom - params.bottomRingWidth);
+            const rwAngle = Math.PI + stepAngle * 0.5; // Lado izquierdo entre dos ranuras
+            const rwP1 = new THREE.Vector3(Math.cos(rwAngle) * rInner, yBottom - 2, Math.sin(rwAngle) * rInner);
+            const rwP2 = new THREE.Vector3(Math.cos(rwAngle) * rBottom, yBottom - 2, Math.sin(rwAngle) * rBottom);
+            addDimensionLine(rwP1, rwP2, 0xf43f5e);
+            dimAnchors.ringWidth.set(Math.cos(rwAngle) * (rBottom + 42), yBottom - 4, Math.sin(rwAngle) * (rBottom + 42));
+        }
+        /**
+         * CÁLCULO DE MÉTRICAS TÉCNICAS Y ACTUALIZACIÓN DE INTERFAZ
+         */
+        function updateTechnicalMetrics(outerPts) {
+            let maxR = 0;
+            outerPts.forEach(p => { if (p.x > maxR) maxR = p.x; });
+            const actualBellyDia = Math.round(maxR * 2);
+
+            const n = params.slatCount;
+            const t = params.thickness;
+            const angleDeg = 360 / n;
+
+            // Distancia de cuerda entre bordes interiores de ranuras consecutivas en el aro inferior
+            const chordBottom = 2 * (params.bottomDiameter / 2) * Math.sin(Math.PI / n);
+            const gapBottom = Math.max(0, chordBottom - t);
+
+            const chordBelly = 2 * maxR * Math.sin(Math.PI / n);
+            const gapBelly = Math.max(0, chordBelly - t);
+
+            const chordNeck = 2 * (params.neckDiameter / 2) * Math.sin(Math.PI / n);
+            const gapNeck = Math.max(0, chordNeck - t);
+
+            const innerHoleDia = Math.max(40, params.bottomDiameter - params.bottomRingWidth * 2);
+
+            // Actualizar textos del panel lateral
+            document.getElementById('val-thickness-badge').textContent = `${t.toFixed(1)} mm`;
+            document.getElementById('badge-slats').textContent = `${n} listones`;
+            document.getElementById('val-angle').textContent = `Paso: ${angleDeg.toFixed(2)}°`;
+
+            // Sincronizar control de separación entre ranuras
+            const clampedGap = Math.max(15, Math.min(80, parseFloat(gapBottom.toFixed(1))));
+            document.getElementById('slider-gap-bottom').value = clampedGap;
+            document.getElementById('input-gap-bottom').value = gapBottom.toFixed(1);
+
+            document.getElementById('info-gap-bottom').textContent = `${gapBottom.toFixed(1)} mm`;
+            document.getElementById('info-gap-belly').textContent = `${gapBelly.toFixed(1)} mm`;
+            document.getElementById('info-gap-neck').textContent = `${gapNeck.toFixed(1)} mm`;
+
+            const bottomPieceLabel = params.ringSegments === 3 ? '3 arcos puzzle' : '1 aro entero';
+            document.getElementById('summary-pieces').textContent = `${n} listones + ${bottomPieceLabel} + 2 aros cuello`;
+            document.getElementById('summary-slot').textContent = `${t.toFixed(1)} mm × ${(params.bottomRingWidth * 0.35).toFixed(1)} mm`;
+            document.getElementById('summary-bottom-hole').textContent = `Ø ${innerHoleDia} mm (hueco interior)`;
+
+            // Actualizar textos de las etiquetas flotantes en el visor 3D
+            document.getElementById('label-belly').textContent = `Ø Panza: ${actualBellyDia} mm`;
+            document.getElementById('label-bottom').textContent = `Ø Aro Abajo: ${params.bottomDiameter} mm (Hueco Ø ${innerHoleDia})`;
+            document.getElementById('label-height').textContent = `Altura: ${params.totalHeight} mm`;
+            document.getElementById('label-spacing').textContent = `↔ Separación Ranuras: ${gapBottom.toFixed(1)} mm`;
+            document.getElementById('label-ring-width').textContent = `↔ Grosor Aro: ${params.bottomRingWidth} mm`;
+        }
+        /**
+         * CONTROLADORES DE INTERFAZ Y EVENTOS
+         */
+        function setupEventListeners() {
+            // Ancho máximo (Panza)
+            bindSliderAndInput('slider-belly', 'input-belly', (val) => {
+                params.bellyDiameter = val;
+                rebuildLamp();
+            });
+
+            // Diámetro Círculo de Abajo
+            bindSliderAndInput('slider-bottom', 'input-bottom', (val) => {
+                params.bottomDiameter = val;
+                rebuildLamp();
+            });
+
+            // Ancho Corona Aro Inferior
+            bindSliderAndInput('slider-ring-width', 'input-ring-width', (val) => {
+                params.bottomRingWidth = val;
+                rebuildLamp();
+            });
+
+            // Separación directa en mm entre ranuras del aro inferior
+            bindSliderAndInput('slider-gap-bottom', 'input-gap-bottom', (targetGap) => {
+                applyTargetBottomSpacing(targetGap);
+            });
+
+            // Modo de ajuste al editar la distancia entre ranuras
+            document.getElementById('select-spacing-mode').addEventListener('change', (e) => {
+                params.spacingMode = e.target.value;
+            });
+
+            // Slider de Explosión / Separar Uniones Puzzle
+            document.getElementById('slider-explosion').addEventListener('input', (e) => {
+                params.explosionFactor = parseInt(e.target.value, 10);
+                document.getElementById('val-explosion').textContent = `${params.explosionFactor}%`;
+                rebuildLamp();
+            });
+
+            // Altura Total
+            bindSliderAndInput('slider-height', 'input-height', (val) => {
+                params.totalHeight = val;
+                rebuildLamp();
+            });
+
+            // Cantidad de Costillas / Separación
+            const sliderSlats = document.getElementById('slider-slats');
+            sliderSlats.addEventListener('input', (e) => {
+                params.slatCount = parseInt(e.target.value, 10);
+                rebuildLamp();
+            });
+
+            // Ajustes Finos: Diámetro Cuello
+            document.getElementById('slider-neck-dia').addEventListener('input', (e) => {
+                params.neckDiameter = parseInt(e.target.value, 10);
+                document.getElementById('val-neck-dia').textContent = `${params.neckDiameter} mm`;
+                rebuildLamp();
+            });
+
+            // Ajustes Finos: Altura Cuello
+            document.getElementById('slider-neck-height').addEventListener('input', (e) => {
+                params.neckHeight = parseInt(e.target.value, 10);
+                document.getElementById('val-neck-height').textContent = `${params.neckHeight} mm`;
+                rebuildLamp();
+            });
+
+            // Ajustes Finos: Ancho Listón
+            document.getElementById('slider-slat-width').addEventListener('input', (e) => {
+                params.slatWidth = parseInt(e.target.value, 10);
+                document.getElementById('val-slat-width').textContent = `${params.slatWidth} mm`;
+                rebuildLamp();
+            });
+        }
+
+        /**
+         * RECALCULA N° DE LISTONES O DIÁMETRO INFERIOR A PARTIR DE LA DISTANCIA EXACTA EN MM ENTRE RANURAS
+         */
+        function applyTargetBottomSpacing(targetGapMm) {
+            const pitch = targetGapMm + params.thickness;
+            if (params.spacingMode === 'keepDiameter') {
+                // D = pitch / sin(pi / N)  =>  N = pi / asin(pitch / D)
+                const ratio = Math.min(0.95, pitch / params.bottomDiameter);
+                let newN = Math.round(Math.PI / Math.asin(ratio));
+                newN = Math.max(12, Math.min(54, newN));
+                params.slatCount = newN;
+                document.getElementById('slider-slats').value = newN;
+            } else {
+                // Mantener N° listones y recalcular diámetro inferior: D = pitch / sin(pi / N)
+                let newDia = Math.round(pitch / Math.sin(Math.PI / params.slatCount));
+                newDia = Math.max(160, Math.min(700, newDia));
+                params.bottomDiameter = newDia;
+                document.getElementById('slider-bottom').value = newDia;
+                document.getElementById('input-bottom').value = newDia;
+            }
+            rebuildLamp();
+        }
+
+        /**
+         * CAMBIA ENTRE ARO INFERIOR ENTERO (1 PIEZA) O SEGMENTADO CON ENCASTRES PUZZLE (3 ARCOS)
+         */
+        function setRingSegments(count) {
+            params.ringSegments = count;
+            const btn1 = document.getElementById('btn-seg-1');
+            const btn3 = document.getElementById('btn-seg-3');
+            const badge = document.getElementById('badge-ring-type');
+            const expBox = document.getElementById('explosion-control-box');
+
+            if (count === 1) {
+                btn1.className = 'py-1.5 px-2 rounded-lg text-xs font-medium border border-emerald-500 bg-emerald-500/20 text-emerald-200 shadow-sm transition';
+                btn3.className = 'py-1.5 px-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition';
+                badge.textContent = '1 Pieza Entera';
+                params.explosionFactor = 0;
+                document.getElementById('slider-explosion').value = 0;
+                document.getElementById('val-explosion').textContent = '0%';
+                expBox.classList.add('opacity-40', 'pointer-events-none');
+            } else {
+                btn3.className = 'py-1.5 px-2 rounded-lg text-xs font-medium border border-emerald-500 bg-emerald-500/20 text-emerald-200 shadow-sm transition';
+                btn1.className = 'py-1.5 px-2 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800 text-slate-300 hover:border-emerald-500/50 transition';
+                badge.textContent = '3 Arcos Puzzle';
+                expBox.classList.remove('opacity-40', 'pointer-events-none');
+            }
+            rebuildLamp();
+        }
+        function setCameraView(view) {
+            params.autoRotate = false;
+            document.getElementById('rotate-text').textContent = 'Girar';
+            lampGroup.rotation.y = 0;
+            controls.target.set(0, 0, 0);
+
+            const dist = Math.max(params.totalHeight, params.bellyDiameter) * 1.65;
+            switch (view) {
+                case 'perspective':
+                    camera.position.set(dist * 0.72, dist * 0.15, dist * 0.82);
+                    break;
+                case 'front':
+                    camera.position.set(0, 0, dist * 1.05);
+                    break;
+                case 'bottom':
+                    // Vista mirando desde abajo hacia el interior hueco viendo el foco colgante
+                    controls.target.set(0, 40, 0);
+                    camera.position.set(0, -dist * 0.92, 35);
+                    break;
+                case 'puzzle2d':
+                    // Vista ortogonal cercana al aro inferior para inspeccionar uniones puzzle y separación de ranuras
+                    controls.target.set(0, -params.totalHeight / 2, 0);
+                    camera.position.set(0, -params.totalHeight / 2 - params.bottomDiameter * 1.65, 1);
+                    break;
+            }
+            controls.update();
+        }
+
+        function resetDefaults() {
+            params = { ...defaultParams };
+            document.getElementById('slider-belly').value = params.bellyDiameter;
+            document.getElementById('input-belly').value = params.bellyDiameter;
+            document.getElementById('slider-bottom').value = params.bottomDiameter;
+            document.getElementById('input-bottom').value = params.bottomDiameter;
+            document.getElementById('slider-ring-width').value = params.bottomRingWidth;
+            document.getElementById('input-ring-width').value = params.bottomRingWidth;
+            document.getElementById('slider-explosion').value = 0;
+            document.getElementById('val-explosion').textContent = '0%';
+            document.getElementById('slider-height').value = params.totalHeight;
+            document.getElementById('input-height').value = params.totalHeight;
+            document.getElementById('slider-slats').value = params.slatCount;
+            document.getElementById('slider-neck-dia').value = params.neckDiameter;
+            document.getElementById('val-neck-dia').textContent = `${params.neckDiameter} mm`;
+            document.getElementById('slider-neck-height').value = params.neckHeight;
+            document.getElementById('val-neck-height').textContent = `${params.neckHeight} mm`;
+            document.getElementById('slider-slat-width').value = params.slatWidth;
+            document.getElementById('val-slat-width').textContent = `${params.slatWidth} mm`;
+
+            setRingSegments(params.ringSegments);
+            setThickness(params.thickness);
+            setWoodType(params.woodType);
+            setCameraView('perspective');
+            showToast('Parámetros restaurados a valores iniciales');
+        }
+
+        /**
+         * EXPORTACIÓN VECTORIAL 2D LISTA PARA CORTE LÁSER (.SVG EN MILÍMETROS REALES)
+         * Incluye el aro inferior hueco con sus 3 uniones tipo puzzle exactas, ranuras exteriores,
+         * los 2 aros del cuello y la plantilla de la costilla.
+         */
+        function exportLaserSVG() {
+            const outerPts = computeProfilePoints(90);
+            const w = params.slatWidth;
+            const t = params.thickness;
+            const n = params.slatCount;
+            const H = params.totalHeight;
+            const yTop = H / 2;
+
+            const innerPts = [];
+            for (let i = 0; i < outerPts.length; i++) {
+                const prev = outerPts[Math.max(0, i - 1)];
+                const next = outerPts[Math.min(outerPts.length - 1, i + 1)];
+                const tangent = new THREE.Vector2().subVectors(next, prev).normalize();
+                const normal = new THREE.Vector2(tangent.y, -tangent.x);
+                const rInner = Math.max(15, outerPts[i].x + normal.x * w);
+                const yInner = outerPts[i].y + normal.y * w;
+                innerPts.push(new THREE.Vector2(rInner, yInner));
+            }
+
+            const ribOffsetX = 30;
+            const ribOffsetY = yTop + 30;
+            let ribPath = `M ${(outerPts[0].x + ribOffsetX).toFixed(3)} ${(ribOffsetY - outerPts[0].y).toFixed(3)} `;
+            for (let i = 1; i < outerPts.length; i++) {
+                ribPath += `L ${(outerPts[i].x + ribOffsetX).toFixed(3)} ${(ribOffsetY - outerPts[i].y).toFixed(3)} `;
+            }
+            for (let i = innerPts.length - 1; i >= 0; i--) {
+                ribPath += `L ${(innerPts[i].x + ribOffsetX).toFixed(3)} ${(ribOffsetY - innerPts[i].y).toFixed(3)} `;
+            }
+            ribPath += 'Z';
+
+            // Generar path SVG del aro inferior hueco (con o sin divisiones puzzle)
+            const buildBottomPuzzleRingSVG = (cx, cy, outerR, ringWidth, slots, slotThick, segments) => {
+                const innerR = Math.max(24, outerR - ringWidth);
+                const slotDepth = ringWidth * 0.35;
+                const halfAngle = Math.asin(Math.min(0.45, (slotThick / 2) / outerR));
+                const step = (Math.PI * 2) / slots;
+
+                // Contorno exterior con ranuras + agujero interior
+                let d = '';
+                for (let i = 0; i < slots; i++) {
+                    const aC = i * step;
+                    const aS = aC - halfAngle;
+                    const aE = aC + halfAngle;
+                    const xS = cx + Math.cos(aS) * outerR;
+                    const yS = cy + Math.sin(aS) * outerR;
+                    if (i === 0) d += `M ${xS.toFixed(3)} ${yS.toFixed(3)} `;
+                    else d += `A ${outerR.toFixed(3)} ${outerR.toFixed(3)} 0 0 1 ${xS.toFixed(3)} ${yS.toFixed(3)} `;
+
+                    const rBot = outerR - slotDepth;
+                    d += `L ${(cx + Math.cos(aS) * rBot).toFixed(3)} ${(cy + Math.sin(aS) * rBot).toFixed(3)} `;
+                    d += `L ${(cx + Math.cos(aE) * rBot).toFixed(3)} ${(cy + Math.sin(aE) * rBot).toFixed(3)} `;
+                    d += `L ${(cx + Math.cos(aE) * outerR).toFixed(3)} ${(cy + Math.sin(aE) * outerR).toFixed(3)} `;
+                }
+                d += `A ${outerR.toFixed(3)} ${outerR.toFixed(3)} 0 0 1 ${(cx + Math.cos(-halfAngle) * outerR).toFixed(3)} ${(cy + Math.sin(-halfAngle) * outerR).toFixed(3)} Z `;
+
+                // Agujero interior hueco
+                d += `M ${(cx + innerR).toFixed(3)} ${cy.toFixed(3)} `;
+                d += `A ${innerR.toFixed(3)} ${innerR.toFixed(3)} 0 1 0 ${(cx - innerR).toFixed(3)} ${cy.toFixed(3)} `;
+                d += `A ${innerR.toFixed(3)} ${innerR.toFixed(3)} 0 1 0 ${(cx + innerR).toFixed(3)} ${cy.toFixed(3)} Z `;
+                // Añadir las 3 líneas de corte tipo puzzle exactamente en el punto medio entre dos ranuras (sin cruces)
+                if (segments === 3) {
+                    for (let s = 0; s < 3; s++) {
+                        const slotIdx = Math.floor((s * slots) / 3);
+                        const a = (slotIdx + 0.5) * step;
+                        const dirX = Math.cos(a), dirY = Math.sin(a);
+                        const tanX = -Math.sin(a), tanY = Math.cos(a);
+                        const rMid = (outerR + innerR) * 0.5;
+                        const neckH = ringWidth * 0.14;
+                        const headH = ringWidth * 0.27;
+                        const maxSafeTan = Math.max(2.5, (outerR * step - slotThick) * 0.28);
+                        const dep = Math.min(10, ringWidth * 0.44, maxSafeTan);
+
+                        const pt = (r, tOff) => `${(cx + dirX * r - tanX * tOff).toFixed(3)} ${(cy + dirY * r - tanY * tOff).toFixed(3)}`;
+                        d += `M ${pt(outerR, 0)} L ${pt(rMid + neckH, 0)} L ${pt(rMid + neckH, dep * 0.45)} L ${pt(rMid + headH, dep * 0.45)} L ${pt(rMid + headH, dep)} L ${pt(rMid - headH, dep)} L ${pt(rMid - headH, dep * 0.45)} L ${pt(rMid - neckH, dep * 0.45)} L ${pt(rMid - neckH, 0)} L ${pt(innerR, 0)} `;
+                    }
+                }
+                return d;
+            };
+
+            const rBottom = params.bottomDiameter / 2;
+            const rNeck = params.neckDiameter / 2;
+            const ringCenterX = (params.bellyDiameter / 2) + rBottom + 90;
+            const bottomRingY = rBottom + 45;
+            const neckRing1Y = bottomRingY + rBottom + rNeck + 50;
+            const neckRing2Y = neckRing1Y + rNeck * 2 + 40;
+
+            const bottomRingPath = buildBottomPuzzleRingSVG(ringCenterX, bottomRingY, rBottom, params.bottomRingWidth, n, t, params.ringSegments);
+            const neckRing1Path = buildBottomPuzzleRingSVG(ringCenterX, neckRing1Y, rNeck, w * 1.15, n, t, 1);
+            const neckRing2Path = buildBottomPuzzleRingSVG(ringCenterX, neckRing2Y, rNeck, w * 1.15, n, t, 1);
+
+            const svgW = Math.ceil(ringCenterX + rBottom + 50);
+            const svgH = Math.ceil(Math.max(H + 80, neckRing2Y + rNeck + 50));
+
+            const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${svgW}mm" height="${svgH}mm" viewBox="0 0 ${svgW} ${svgH}">
+  <!-- Plano Paramétrico Corte Láser (Escala 1:1 en milímetros) -->
+  <g id="corte_laser" fill="none" stroke="#ff0000" stroke-width="0.15">
+    <path id="costilla_x${n}" d="${ribPath}" />
+    <path id="aro_inferior_hueco_puzzle" d="${bottomRingPath}" />
+    <path id="aro_cuello_1" d="${neckRing1Path}" />
+    <path id="aro_cuello_2" d="${neckRing2Path}" />
+  </g>
+  <g id="grabado_notas" fill="#0000ff" font-family="sans-serif" font-size="7">
+    <text x="30" y="20">GROSOR: ${t} mm | CORTAR ${n} LISTONES + ARO INFERIOR (${params.ringSegments} PIEZAS) + 2 AROS CUELLO</text>
+    <text x="${ringCenterX - rBottom}" y="${bottomRingY - rBottom - 10}">ARO INFERIOR HUECO Ø ${params.bottomDiameter} mm (${params.ringSegments === 3 ? '3 ARCOS PUZZLE' : '1 PIEZA'})</text>
+  </g>
+</svg>`;
+
+            const blob = new Blob([svgContent], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `Lampara_AroHuecoPuzzle_${params.bottomDiameter}mm_Grosor${t}mm_${n}listones.svg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            showToast(`SVG 1:1 exportado con aro hueco (${params.ringSegments} piezas) y ${n} listones`);
+        }
+
+        /**
+         * CALCULA LOS PUNTOS DEL PERFIL EXTERIOR DE LA LÁMPARA (DESDE EL CUELLO HASTA EL ARO INFERIOR)
+         */
+        function computeProfilePoints(steps = 72) {
+            const pts = [];
+            const H = params.totalHeight;
+            const yTop = H / 2;
+            const yBottom = -H / 2;
+            const rNeck = params.neckDiameter / 2;
+            const rBelly = params.bellyDiameter / 2;
+            const rBottom = params.bottomDiameter / 2;
+            const neckRatio = Math.min(0.45, Math.max(0.08, params.neckHeight / H));
+
+            for (let i = 0; i <= steps; i++) {
+                const t = i / steps; // 0 = arriba (cuello), 1 = abajo (aro hueco)
+                const y = yTop - t * H;
+                let r = rNeck;
+
+                if (t <= neckRatio) {
+                    r = rNeck;
+                } else {
+                    const u = (t - neckRatio) / (1 - neckRatio); // 0 en base del cuello, 1 en base inferior
+                    // Curva orgánica tipo gota / Octo: transición suave desde cuello hacia panza máxima y cierre en base
+                    const swell = Math.sin(Math.pow(u, 0.72) * Math.PI);
+                    const baseLerp = rNeck + (rBottom - rNeck) * Math.pow(u, 1.35);
+                    const bellyBoost = Math.max(0, rBelly - Math.max(rNeck, rBottom) * 0.85) * Math.pow(swell, 1.15);
+                    r = baseLerp + bellyBoost;
+                }
+
+                // Asegurar que en t = 1 coincida exactamente con el radio del aro inferior
+                if (i === steps) r = rBottom;
+                pts.push(new THREE.Vector2(r, y));
+            }
+            return pts;
+        }
+
+        /**
+         * CONSTRUYE EL CABLE SUPERIOR, PORTALÁMPARAS Y FOCO INTERIOR
+         */
+        function buildBulbAndCord(yTop, ring2Y) {
+            // Cable colgante hacia el techo
+            const cordGeo = new THREE.CylinderGeometry(3.5, 3.5, 520, 12);
+            const cordMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+            const cordMesh = new THREE.Mesh(cordGeo, cordMat);
+            cordMesh.position.y = yTop + 180;
+            bulbGroup.add(cordMesh);
+
+            // Casquillo / Portalámparas
+            const socketY = ring2Y - 18;
+            const socketGeo = new THREE.CylinderGeometry(20, 22, 46, 20);
+            const socketMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.4, metalness: 0.6 });
+            const socketMesh = new THREE.Mesh(socketGeo, socketMat);
+            socketMesh.position.y = socketY;
+            bulbGroup.add(socketMesh);
+
+            // Bombilla LED cálida
+            const bulbY = socketY - 58;
+            const bulbGeo = new THREE.SphereGeometry(42, 24, 24);
+            bulbGeo.scale(0.88, 1.25, 0.88);
+            const bulbMat = new THREE.MeshStandardMaterial({
+                color: params.bulbOn ? 0xfffbeb : 0x94a3b8,
+                emissive: params.bulbOn ? 0xfbbf24 : 0x000000,
+                emissiveIntensity: params.bulbOn ? 1.4 : 0,
+                roughness: 0.2,
+                transparent: true,
+                opacity: params.bulbOn ? 0.95 : 0.45
+            });
+            bulbMesh = new THREE.Mesh(bulbGeo, bulbMat);
+            bulbMesh.position.y = bulbY;
+            bulbGroup.add(bulbMesh);
+
+            // Luz puntual interior que ilumina las costillas desde dentro
+            bulbLight = new THREE.PointLight(0xffb74d, params.bulbOn ? 2.4 : 0, 1400, 1.5);
+            bulbLight.position.set(0, bulbY - 10, 0);
+            bulbGroup.add(bulbLight);
+        }
+
+        /**
+         * AUXILIAR PARA DIBUJAR LÍNEAS DE COTA 3D
+         */
+        function addDimensionLine(p1, p2, colorHex) {
+            const mat = new THREE.LineBasicMaterial({ color: colorHex });
+            const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
+            dimensionsGroup.add(new THREE.Line(geo, mat));
+
+            // Topes perpendiculares en los extremos
+            const tickSize = 8;
+            const dir = new THREE.Vector3().subVectors(p2, p1).normalize();
+            const perp = Math.abs(dir.y) > 0.9
+                ? new THREE.Vector3(1, 0, 0)
+                : new THREE.Vector3(0, 1, 0);
+
+            const t1 = new THREE.BufferGeometry().setFromPoints([
+                p1.clone().addScaledVector(perp, -tickSize),
+                p1.clone().addScaledVector(perp, tickSize)
+            ]);
+            const t2 = new THREE.BufferGeometry().setFromPoints([
+                p2.clone().addScaledVector(perp, -tickSize),
+                p2.clone().addScaledVector(perp, tickSize)
+            ]);
+            dimensionsGroup.add(new THREE.Line(t1, mat), new THREE.Line(t2, mat));
+        }
+
+        /**
+         * LIMPIA HIJOS Y LIBERA GEOMETRÍAS DE UN GRUPO THREE.JS
+         */
+        function clearGroup(group) {
+            while (group.children.length > 0) {
+                const obj = group.children[0];
+                if (obj.geometry) obj.geometry.dispose();
+                group.remove(obj);
+            }
+        }
+
+        /**
+         * PROYECTA LAS COORDENADAS 3D DE LAS COTAS A ETIQUETAS HTML 2D
+         */
+        function updateScreenLabels() {
+            const overlay = document.getElementById('labels-overlay');
+            if (!overlay) return;
+            overlay.style.display = params.showDimensions ? 'block' : 'none';
+            if (!params.showDimensions) return;
+
+            const container = document.getElementById('canvas-container');
+            const w = container.clientWidth;
+            const h = container.clientHeight;
+
+            const project = (vec3, elId) => {
+                const el = document.getElementById(elId);
+                if (!el) return;
+                const v = vec3.clone().applyMatrix4(lampGroup.matrixWorld);
+                v.project(camera);
+                if (v.z > 1) {
+                    el.style.display = 'none';
+                    return;
+                }
+                el.style.display = 'block';
+                const x = (v.x * 0.5 + 0.5) * w;
+                const y = (-v.y * 0.5 + 0.5) * h;
+                el.style.left = `${x}px`;
+                el.style.top = `${y}px`;
+            };
+
+            project(dimAnchors.belly, 'label-belly');
+            project(dimAnchors.bottom, 'label-bottom');
+            project(dimAnchors.height, 'label-height');
+            project(dimAnchors.spacing, 'label-spacing');
+            project(dimAnchors.ringWidth, 'label-ring-width');
+        }
+
+        /**
+         * BUCLE PRINCIPAL DE ANIMACIÓN Y RENDERIZADO
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+            if (params.autoRotate && lampGroup) {
+                lampGroup.rotation.y += 0.005;
+            }
+            if (controls) controls.update();
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+                updateScreenLabels();
+            }
+        }
+
+        function showToast(message) {
+            const toast = document.getElementById('toast-msg');
+            document.getElementById('toast-text').textContent = message;
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+            setTimeout(() => {
+                toast.classList.add('translate-y-20', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 3500);
+        }
+    </script>
+</body>
+</html>

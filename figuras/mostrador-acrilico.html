@@ -1,0 +1,1420 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organizador Acrílico 3D — Exportador SVG para Corte Láser</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Three.js y OrbitControls -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #0b1120;
+      color: #e2e8f0;
+      overflow: hidden;
+    }
+    /* Estilo personalizado para sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      background: #1e293b;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 0 8px rgba(56, 189, 248, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.15);
+    }
+    /* Scrollbar sutil */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: #0f172a;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #475569;
+    }
+    #canvas-container {
+      background: radial-gradient(circle at 50% 45%, #1e293b 0%, #0b1120 75%);
+    }
+    .svg-preview-box svg {
+      width: 100%;
+      height: auto;
+      background: #ffffff;
+      border-radius: 0.75rem;
+      display: block;
+    }
+  
+    #dims-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 10;
+    }
+    .dim-pill {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+      border: 1px solid rgba(255,255,255,0.28);
+      box-shadow: 0 4px 12px rgba(2,6,23,0.65);
+      backdrop-filter: blur(6px);
+    }
+    .dim-w { background: rgba(2, 132, 199, 0.92); color: #f0f9ff; }
+    .dim-h { background: rgba(5, 150, 105, 0.92); color: #ecfdf5; }
+    .dim-d { background: rgba(217, 119, 6, 0.92); color: #fffbeb; }
+    .dim-n1 { background: rgba(219, 39, 119, 0.92); color: #fdf2f8; }
+    .dim-n2 { background: rgba(124, 58, 237, 0.92); color: #f5f3ff; }
+    .dim-n3 { background: rgba(234, 88, 12, 0.92); color: #fff7ed; }
+    .dim-side { background: rgba(14, 116, 144, 0.92); color: #ecfeff; }
+    .dim-div { background: rgba(202, 138, 4, 0.92); color: #fefce8; }
+
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col lg:flex-row">
+
+  <!-- ÁREA PRINCIPAL: VISOR 3D -->
+  <main class="relative flex-1 h-[55vh] lg:h-full w-full overflow-hidden">
+    <div id="canvas-container" class="w-full h-full"></div>
+    <div id="dims-overlay"></div>
+
+    <!-- Barra superior flotante -->
+    <header class="absolute top-3 left-3 right-3 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+      <div class="pointer-events-auto bg-slate-900/80 backdrop-blur-md border border-slate-700/70 rounded-2xl px-4 py-2.5 shadow-xl">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-300">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4.5 h-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+              <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+              <line x1="12" y1="22.08" x2="12" y2="12"></line>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-sm sm:text-base font-semibold text-white leading-tight">Mostrador Acrílico 3 Niveles</h1>
+            <p class="text-[11px] text-slate-400">Visor 3D &amp; Exportador SVG 1:1 mm para Láser (Bases unidas al panel trasero)</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="pointer-events-auto flex items-center gap-2">
+        <button id="btn-reset-view" class="bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+          Restablecer Vista
+        </button>
+        <button id="btn-toggle-grid" class="bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
+          Cuadrícula
+        </button>
+        <button id="btn-toggle-dims" class="bg-sky-950/90 hover:bg-sky-900 text-sky-200 border border-sky-500/50 backdrop-blur-md px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          Cotas 3D
+        </button>
+        <button id="btn-toggle-colors" class="bg-slate-900/80 hover:bg-slate-800 text-slate-200 border border-slate-700/70 backdrop-blur-md px-3 py-2 rounded-xl text-xs font-medium flex items-center gap-1.5 shadow-lg transition cursor-pointer">
+          <span class="w-2 h-2 rounded-full bg-fuchsia-400"></span>
+          Colores Piezas
+        </button>
+      </div>
+    </header>
+
+    <!-- Leyenda de dimensiones flotante inferior izquierda -->
+    <div id="sync-check-badge" class="pointer-events-none hidden sm:flex items-center gap-2 bg-emerald-950/85 backdrop-blur-md border border-emerald-500/40 rounded-xl px-3 py-1.5 text-[10px] text-emerald-200 shadow-lg absolute bottom-20 left-3">
+      <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="sync-check-text">Sync 3D = Sliders: W 300.0 | H 200.0 | D 100.0 | Base int 295.0 mm</span>
+    </div>
+    <div class="pointer-events-none hidden sm:flex flex-wrap items-center gap-2 bg-slate-900/85 backdrop-blur-md border border-slate-700/70 rounded-xl px-3 py-1.5 text-[10px] text-slate-200 shadow-lg absolute bottom-12 left-3">
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-sky-500 inline-block"></i>Ancho (W)</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-emerald-500 inline-block"></i>Alto (H)</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-amber-500 inline-block"></i>Profundidad (D)</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-pink-600 inline-block"></i>Nivel 1</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-violet-600 inline-block"></i>Nivel 2</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-orange-600 inline-block"></i>Nivel 3</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-cyan-600 inline-block"></i>Laterales</span>
+      <span class="flex items-center gap-1"><i class="w-2.5 h-2.5 rounded-full bg-yellow-500 inline-block"></i>Divisiones</span>
+    </div>
+        <div class="pointer-events-none hidden sm:flex items-center gap-2 bg-slate-900/75 backdrop-blur-md border border-slate-700/60 rounded-xl px-3 py-2 text-[11px] text-slate-300 shadow-lg absolute bottom-3 left-3">
+      <span class="inline-block w-2 h-2 rounded-full bg-sky-400"></span>
+      <span id="badge-dims">300 × 200 × 100 mm • Acrílico 2.5 mm • Encastres</span>
+      <span class="text-slate-500">|</span>
+      <span class="text-slate-400">Arrastra para rotar • Rueda para zoom</span>
+    </div>
+  </main>
+
+  <!-- PANEL LATERAL DE CONTROLES Y EXPORTACIÓN -->
+  <aside class="w-full lg:w-[390px] xl:w-[420px] h-[45vh] lg:h-full bg-slate-900 border-t lg:border-t-0 lg:border-l border-slate-800 flex flex-col overflow-hidden">
+    <div class="flex-1 overflow-y-auto custom-scroll p-4 space-y-5">
+
+      <!-- Sección: Dimensiones -->
+      <section class="bg-slate-950/50 border border-slate-800 rounded-2xl p-4 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Dimensiones del Mostrador</h2>
+          <button id="btn-reset-dims" class="text-[11px] text-slate-400 hover:text-sky-300 transition cursor-pointer">Valores defecto</button>
+        </div>
+
+        <!-- Ancho -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-width" class="text-slate-300 font-medium">Ancho total (Width)</label>
+            <span class="text-sky-300 font-semibold"><span id="val-width">300</span> mm</span>
+          </div>
+          <input id="input-width" type="range" min="150" max="600" step="5" value="300" class="w-full">
+        </div>
+
+        <!-- Alto -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-height" class="text-slate-300 font-medium">Alto total (Height)</label>
+            <span class="text-sky-300 font-semibold"><span id="val-height">200</span> mm</span>
+          </div>
+          <input id="input-height" type="range" min="120" max="400" step="5" value="200" class="w-full">
+        </div>
+
+        <!-- Profundidad -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-depth" class="text-slate-300 font-medium">Profundidad total (Depth)</label>
+            <span class="text-sky-300 font-semibold"><span id="val-depth">100</span> mm</span>
+          </div>
+          <input id="input-depth" type="range" min="60" max="240" step="5" value="100" class="w-full">
+        </div>
+
+        <!-- Espesor -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-thickness" class="text-slate-300 font-medium">Espesor del acrílico</label>
+            <span class="text-sky-300 font-semibold"><span id="val-thickness">2.5</span> mm</span>
+          </div>
+          <input id="input-thickness" type="range" min="2" max="6" step="0.5" value="2.5" class="w-full">
+        </div>
+
+        <!-- Compensación Kerf Láser -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-kerf" class="text-slate-300 font-medium">Compensación Kerf láser</label>
+            <span class="text-emerald-300 font-semibold"><span id="val-kerf">0.10</span> mm</span>
+          </div>
+          <input id="input-kerf" type="range" min="0" max="0.3" step="0.05" value="0.1" class="w-full">
+          <p class="text-[10px] text-slate-500">Ajusta la holgura de las ranuras para un encastre firme en tu máquina láser.</p>
+        </div>
+
+        <!-- Divisores -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-dividers" class="text-slate-300 font-medium">Divisores verticales por nivel</label>
+            <span class="text-sky-300 font-semibold"><span id="val-dividers">5</span> <span class="text-slate-500 font-normal" id="val-slots">(6 espacios)</span></span>
+          </div>
+          <input id="input-dividers" type="range" min="0" max="10" step="1" value="5" class="w-full">
+        </div>
+      </section>
+
+      <!-- Sección: Alto de Barreras Frontales -->
+      <section class="bg-slate-950/50 border border-slate-800 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Alto de Barreras Frontales</h2>
+          <span class="text-[10px] text-slate-500">Niveles 1, 2 y 3</span>
+        </div>
+
+        <!-- Nivel 1 (Frente / Inferior) -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-front-h1" class="text-slate-300 font-medium">Barrera frontal Nivel 1</label>
+            <span class="text-sky-300 font-semibold"><span id="val-front-h1">56</span> mm</span>
+          </div>
+          <input id="input-front-h1" type="range" min="15" max="140" step="1" value="56" class="w-full">
+        </div>
+
+        <!-- Nivel 2 (Medio) -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-front-h2" class="text-slate-300 font-medium">Barrera frontal Nivel 2</label>
+            <span class="text-sky-300 font-semibold"><span id="val-front-h2">48</span> mm</span>
+          </div>
+          <input id="input-front-h2" type="range" min="15" max="140" step="1" value="48" class="w-full">
+        </div>
+
+        <!-- Nivel 3 (Atrás / Superior) -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs">
+            <label for="input-front-h3" class="text-slate-300 font-medium">Barrera frontal Nivel 3</label>
+            <span class="text-sky-300 font-semibold"><span id="val-front-h3">40</span> mm</span>
+          </div>
+          <input id="input-front-h3" type="range" min="15" max="140" step="1" value="40" class="w-full">
+        </div>
+      </section>
+
+      <!-- Sección: Vista Explotada -->
+      <section class="bg-slate-950/50 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Ensamble / Vista Explotada</h2>
+          <span class="text-xs text-slate-300 font-semibold"><span id="val-explode">0</span>%</span>
+        </div>
+        <input id="input-explode" type="range" min="0" max="100" step="1" value="0" class="w-full">
+        <p class="text-[11px] text-slate-400">Desliza para separar las piezas y visualizar el orden de armado y los divisores internos.</p>
+      </section>
+
+      <!-- Sección: Cálculo de Material -->
+      <section class="grid grid-cols-2 gap-2.5">
+        <div class="bg-slate-950/50 border border-slate-800 rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">Área total estimada</p>
+          <p id="stat-area-mm" class="text-base font-bold text-white mt-0.5">0 mm²</p>
+          <p id="stat-area-sub" class="text-[11px] text-sky-400">Superficie total</p>
+        </div>
+        <div class="bg-slate-950/50 border border-slate-800 rounded-2xl p-3">
+          <p class="text-[11px] text-slate-400">Longitud corte láser</p>
+          <p id="stat-cut-mm" class="text-base font-bold text-white mt-0.5">0 mm</p>
+          <p id="stat-pieces" class="text-[11px] text-emerald-400">0 piezas totales</p>
+        </div>
+      </section>
+
+      <!-- Sección: Lista de Piezas -->
+      <section class="bg-slate-950/50 border border-slate-800 rounded-2xl p-4 space-y-2.5">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xs font-semibold uppercase tracking-wider text-sky-400">Despiece (mm)</h2>
+          <span class="text-[10px] text-slate-500">Corte láser 1:1</span>
+        </div>
+        <div id="parts-list" class="space-y-1.5 text-xs">
+          <!-- Renderizado dinámicamente -->
+        </div>
+      </section>
+    </div>
+
+    <!-- Botones fijos de exportación -->
+    <div class="p-4 border-t border-slate-800 bg-slate-900 space-y-2">
+      <button id="btn-download-svg" class="w-full py-3 px-4 rounded-xl bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 text-white font-semibold text-sm shadow-lg shadow-sky-500/20 flex items-center justify-center gap-2 transition cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+          <polyline points="7 10 12 15 17 10"/>
+          <line x1="12" y1="15" x2="12" y2="3"/>
+        </svg>
+        Descargar SVG (Todas las piezas 1:1 mm)
+      </button>
+      <button id="btn-preview-svg" class="w-full py-2.5 px-4 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium text-xs flex items-center justify-center gap-2 transition cursor-pointer">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+        Vista previa 2D del plano de corte
+      </button>
+    </div>
+  </aside>
+
+  <!-- MODAL VISTA PREVIA SVG 2D -->
+  <div id="svg-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/85 backdrop-blur-sm p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl w-full max-w-5xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-3.5 border-b border-slate-800">
+        <div>
+          <h3 class="text-sm font-semibold text-white">Plano de Corte Láser 2D (Escala 1:1 en mm)</h3>
+          <p class="text-[11px] text-slate-400">
+            <span class="text-red-400 font-medium">■ Rojo (#FF0000)</span>: Trazos de corte 0.1 mm &nbsp;|&nbsp;
+            <span class="text-blue-400 font-medium">■ Azul (#0000FF)</span>: Etiquetas de referencia (no cortar)
+          </p>
+        </div>
+        <button id="btn-close-modal" class="p-2 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition cursor-pointer" title="Cerrar">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="flex-1 overflow-auto custom-scroll p-4 bg-slate-950">
+        <div id="svg-preview-container" class="svg-preview-box shadow-inner"></div>
+      </div>
+      <div class="flex items-center justify-between px-5 py-3 border-t border-slate-800 bg-slate-900">
+        <span id="modal-sheet-size" class="text-xs text-slate-400">Hoja SVG: 0 × 0 mm</span>
+        <div class="flex gap-2">
+          <button id="btn-modal-download" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white text-xs font-semibold transition cursor-pointer">Descargar archivo .SVG</button>
+          <button id="btn-modal-close-2" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition cursor-pointer">Cerrar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NOTIFICACIÓN TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden bg-emerald-600 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium items-center gap-2">
+    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+    <span id="toast-msg">Archivo SVG descargado</span>
+  </div>
+
+  <script>
+    // =========================================================================
+    // ESTADO Y PARÁMETROS DEL ORGANIZADOR
+    // =========================================================================
+    const DEFAULT_PARAMS = {
+      width: 300,     // mm
+      height: 200,    // mm
+      depth: 100,     // mm
+      thickness: 2.5, // mm (default actualizado a 2.5 mm)
+      kerf: 0.1,      // mm (compensación de corte láser para ranuras)
+      dividers: 5,    // divisores por nivel (6 compartimentos)
+      frontH1: 56,    // mm - alto barrera frontal Nivel 1
+      frontH2: 48,    // mm - alto barrera frontal Nivel 2
+      frontH3: 40,    // mm - alto barrera frontal Nivel 3
+      explode: 0      // 0..100 %
+    };
+
+    const params = { ...DEFAULT_PARAMS };
+
+    // Variables de Three.js
+    let scene, camera, renderer, controls, gridHelper;
+    let organizerGroup;
+    let dimsGroup;
+    let explodableParts = [];
+    let showDims = true;
+    let colorByPart = true;
+    let projectedDims = [];
+
+    // =========================================================================
+    // UTILIDADES PARA GEOMETRÍA 2D (ENCARSTRES TAB & SLOT)
+    // =========================================================================
+    function buildTabRectPoints(w, h, T, opts = {}) {
+      const pts = [];
+      const addPt = (x, y) => pts.push({ x, y });
+
+      // Borde inferior (izquierda -> derecha)
+      addPt(0, 0);
+      if (opts.bottomTabs && opts.bottomTabs.length) {
+        opts.bottomTabs.forEach(tb => {
+          addPt(tb.start, 0);
+          addPt(tb.start, -T);
+          addPt(tb.end, -T);
+          addPt(tb.end, 0);
+        });
+      }
+      addPt(w, 0);
+
+      // Borde derecho (abajo -> arriba)
+      if (opts.rightTabs && opts.rightTabs.length) {
+        opts.rightTabs.forEach(tb => {
+          addPt(w, tb.start);
+          addPt(w + T, tb.start);
+          addPt(w + T, tb.end);
+          addPt(w, tb.end);
+        });
+      }
+      addPt(w, h);
+
+      // Borde superior (derecha -> izquierda)
+      if (opts.topTabs && opts.topTabs.length) {
+        [...opts.topTabs].reverse().forEach(tb => {
+          addPt(tb.end, h);
+          addPt(tb.end, h + T);
+          addPt(tb.start, h + T);
+          addPt(tb.start, h);
+        });
+      }
+      addPt(0, h);
+
+      // Borde izquierdo (arriba -> abajo)
+      if (opts.leftTabs && opts.leftTabs.length) {
+        [...opts.leftTabs].reverse().forEach(tb => {
+          addPt(0, tb.end);
+          addPt(-T, tb.end);
+          addPt(-T, tb.start);
+          addPt(0, tb.start);
+        });
+      }
+
+      return pts;
+    }
+
+    function createShapeFromPoints(pts, holes = []) {
+      const shape = new THREE.Shape();
+      pts.forEach((pt, idx) => {
+        if (idx === 0) shape.moveTo(pt.x, pt.y);
+        else shape.lineTo(pt.x, pt.y);
+      });
+      shape.closePath();
+
+      holes.forEach(hl => {
+        const path = new THREE.Path();
+        path.moveTo(hl.x, hl.y);
+        path.lineTo(hl.x + hl.w, hl.y);
+        path.lineTo(hl.x + hl.w, hl.y + hl.h);
+        path.lineTo(hl.x, hl.y + hl.h);
+        path.closePath();
+        shape.holes.push(path);
+      });
+
+      return shape;
+    }
+
+    function makeSideTabs(length) {
+      if (length < 28) {
+        const tabL = Math.max(8, length * 0.4);
+        const start = (length - tabL) / 2;
+        return [{ start, end: start + tabL }];
+      }
+      const tabL = Math.min(20, Math.max(10, length * 0.22));
+      const g1 = length * 0.25 - tabL / 2;
+      const g2 = length * 0.75 - tabL / 2;
+      return [
+        { start: g1, end: g1 + tabL },
+        { start: g2, end: g2 + tabL }
+      ];
+    }
+
+    function makeHorizontalTabs(innerW, count = 3) {
+      const tabs = [];
+      const tabL = Math.min(22, Math.max(12, innerW / (count * 3.5)));
+      const step = innerW / (count + 1);
+      for (let i = 1; i <= count; i++) {
+        const cx = step * i;
+        tabs.push({ start: cx - tabL / 2, end: cx + tabL / 2 });
+      }
+      return tabs;
+    }
+
+    // =========================================================================
+    // CÁLCULO DE DIMENSIONES Y PIEZAS CON ENCASTRES (3D + SVG)
+    // =========================================================================
+    function computePartsSpec(p) {
+      const W = p.width;
+      const H = p.height;
+      const D = p.depth;
+      const T = p.thickness;
+      const kerf = p.kerf || 0;
+      const numDiv = p.dividers;
+
+      const innerW = Math.max(10, W - 2 * T);
+
+      const stepD = D / 3;
+      const hStep = H / 3;
+      const frontHeights = [
+        Math.max(15, p.frontH1 ?? Math.max(30, H * 0.28)),
+        Math.max(15, p.frontH2 ?? Math.max(26, H * 0.28 * 0.85)),
+        Math.max(15, p.frontH3 ?? Math.max(22, H * 0.28 * 0.72))
+      ];
+      const shelfY = [0, hStep, hStep * 2];
+
+      const sideProfilePoints = [
+        { x: 0, y: 0 },
+        { x: D, y: 0 },
+        { x: D, y: frontHeights[0] },
+        { x: stepD * 2, y: shelfY[1] + frontHeights[1] },
+        { x: stepD * 1, y: shelfY[2] + frontHeights[2] },
+        { x: stepD * 0.35, y: Math.max(H, shelfY[2] + frontHeights[2] + T) },
+        { x: 0, y: Math.max(H, shelfY[2] + frontHeights[2] + T) }
+      ];
+
+      const slotW = Math.max(0.5, T - kerf);
+      const sideHoles = [];
+
+      const shelfTabs0 = makeSideTabs(D);
+      const shelfTabs1 = makeSideTabs(stepD * 2);
+      const shelfTabs2 = makeSideTabs(stepD);
+
+      const levelShelfTabs = [shelfTabs0, shelfTabs1, shelfTabs2];
+      const levelDepths = [D, stepD * 2, stepD];
+
+      for (let i = 0; i < 3; i++) {
+        const yBase = shelfY[i];
+        levelShelfTabs[i].forEach(tb => {
+          sideHoles.push({
+            x: tb.start,
+            y: yBase + (T - slotW) / 2,
+            w: tb.end - tb.start,
+            h: slotW
+          });
+        });
+
+        const frontTabs = makeSideTabs(frontHeights[i]);
+        const fStartX = (i === 0) ? D - T : (i === 1 ? stepD * 2 - T : stepD - T);
+        frontTabs.forEach(tb => {
+          sideHoles.push({
+            x: fStartX + (T - slotW) / 2,
+            y: yBase + T + tb.start,
+            w: slotW,
+            h: tb.end - tb.start
+          });
+        });
+      }
+
+      const backTabsOnSide = makeSideTabs(H);
+      backTabsOnSide.forEach(tb => {
+        sideHoles.push({ x: (T - slotW) / 2, y: tb.start, w: slotW, h: tb.end - tb.start });
+      });
+
+      const backHoles = [];
+      const shelfBackTabs = makeHorizontalTabs(innerW, 3);
+      for (let i = 0; i < 3; i++) {
+        const yBase = shelfY[i];
+        shelfBackTabs.forEach(tb => {
+          backHoles.push({
+            x: tb.start,
+            y: yBase + (T - slotW) / 2,
+            w: tb.end - tb.start,
+            h: slotW
+          });
+        });
+      }
+
+      const backPts = buildTabRectPoints(innerW, H, T, {
+        leftTabs: backTabsOnSide,
+        rightTabs: backTabsOnSide
+      });
+
+      const shelfParts = [];
+      const frontBottomTabs = makeHorizontalTabs(innerW, 3);
+
+      for (let i = 0; i < 3; i++) {
+        const currentDepth = levelDepths[i];
+        const shelfHoles = [];
+
+        frontBottomTabs.forEach(tb => {
+          shelfHoles.push({
+            x: tb.start,
+            y: currentDepth - T + (T - slotW) / 2,
+            w: tb.end - tb.start,
+            h: slotW
+          });
+        });
+
+        if (numDiv > 0) {
+          const slots = numDiv + 1;
+          const divBaseDepth = stepD;
+          const divStartOffset = currentDepth - stepD;
+          const divBottomTab = { start: divStartOffset + divBaseDepth * 0.25, end: divStartOffset + divBaseDepth * 0.75 };
+          for (let d = 1; d < slots; d++) {
+            const xPos = (innerW / slots) * d - slotW / 2;
+            shelfHoles.push({
+              x: xPos,
+              y: divBottomTab.start,
+              w: slotW,
+              h: divBottomTab.end - divBottomTab.start
+            });
+          }
+        }
+
+        const sPts = buildTabRectPoints(innerW, currentDepth, T, {
+          leftTabs: levelShelfTabs[i],
+          rightTabs: levelShelfTabs[i],
+          bottomTabs: shelfBackTabs
+        });
+
+        shelfParts.push({
+          id: `shelf-${i + 1}`,
+          name: `Base escalón Nivel ${i + 1}`,
+          qty: 1,
+          w: innerW + 2 * T,
+          h: currentDepth + T,
+          bodyW: innerW,
+          bodyH: currentDepth,
+          pts: sPts,
+          holes: shelfHoles,
+          offsetX: T,
+          offsetY: T,
+          type: 'poly',
+          area: innerW * currentDepth,
+          perim: polygonPerimeter(sPts) + shelfHoles.reduce((s, hl) => s + 2 * (hl.w + hl.h), 0)
+        });
+      }
+
+      const frontParts = [];
+      for (let i = 0; i < 3; i++) {
+        const fH = frontHeights[i];
+        const frontTabs = makeSideTabs(fH);
+        const fPts = buildTabRectPoints(innerW, fH, T, {
+          leftTabs: frontTabs,
+          rightTabs: frontTabs,
+          bottomTabs: frontBottomTabs
+        });
+        frontParts.push({
+          id: `front-${i + 1}`,
+          name: `Barrera frontal Nivel ${i + 1}`,
+          qty: 1,
+          w: innerW + 2 * T,
+          h: fH + T,
+          bodyW: innerW,
+          bodyH: fH,
+          pts: fPts,
+          holes: [],
+          offsetX: T,
+          offsetY: T,
+          type: 'poly',
+          area: innerW * fH,
+          perim: polygonPerimeter(fPts)
+        });
+      }
+
+      const dividerParts = [];
+      if (numDiv > 0) {
+        const divDepth = stepD;
+        const divBottomTabs = [{ start: divDepth * 0.25, end: divDepth * 0.75 }];
+        for (let i = 0; i < 3; i++) {
+          const dH = Math.max(8, frontHeights[i] - T);
+          const dPts = buildTabRectPoints(divDepth, dH, T, {
+            bottomTabs: divBottomTabs
+          });
+          dividerParts.push({
+            id: `div-${i + 1}`,
+            name: `Divisor interno Nivel ${i + 1}`,
+            qty: numDiv,
+            w: divDepth,
+            h: dH + T,
+            bodyW: divDepth,
+            bodyH: dH,
+            pts: dPts,
+            holes: [],
+            offsetX: 0,
+            offsetY: T,
+            type: 'poly',
+            area: divDepth * dH,
+            perim: polygonPerimeter(dPts)
+          });
+        }
+      }
+
+      const sideArea = polygonArea(sideProfilePoints);
+      const sidePerim = polygonPerimeter(sideProfilePoints) + sideHoles.reduce((s, hl) => s + 2 * (hl.w + hl.h), 0);
+      const backArea = innerW * H;
+      const backPerim = polygonPerimeter(backPts) + backHoles.reduce((s, hl) => s + 2 * (hl.w + hl.h), 0);
+
+      const parts = [
+        {
+          id: 'side',
+          name: 'Panel lateral con ranuras',
+          qty: 2,
+          w: D,
+          h: H,
+          bodyW: D,
+          bodyH: H,
+          pts: sideProfilePoints,
+          holes: sideHoles,
+          offsetX: 0,
+          offsetY: 0,
+          type: 'poly',
+          area: sideArea,
+          perim: sidePerim
+        },
+        {
+          id: 'back',
+          name: 'Panel trasero con espigas',
+          qty: 1,
+          w: innerW + 2 * T,
+          h: H,
+          bodyW: innerW,
+          bodyH: H,
+          pts: backPts,
+          holes: backHoles,
+          offsetX: T,
+          offsetY: 0,
+          type: 'poly',
+          area: backArea,
+          perim: backPerim
+        },
+        ...shelfParts,
+        ...frontParts,
+        ...dividerParts
+      ];
+
+      return {
+        W, H, D, T, innerW, stepD, hStep, shelfY, frontHeights, levelDepths,
+        sideProfilePoints, sideHoles, backPts, backHoles, shelfParts, frontParts, dividerParts, parts
+      };
+    }
+
+    function polygonArea(pts) {
+      let a = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        a += pts[i].x * pts[j].y - pts[j].x * pts[i].y;
+      }
+      return Math.abs(a / 2);
+    }
+
+    function polygonPerimeter(pts) {
+      let per = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const j = (i + 1) % pts.length;
+        per += Math.hypot(pts[j].x - pts[i].x, pts[j].y - pts[i].y);
+      }
+      return per;
+    }
+
+    // =========================================================================
+    // CONSTRUCCIÓN DEL MODELO 3D CON ESPIGAS Y RANURAS REALES
+    // =========================================================================
+    function createPieceMaterial(hexColor) {
+      if (!colorByPart) return createAcrylicMaterial();
+      return new THREE.MeshPhysicalMaterial({
+        color: hexColor,
+        transparent: true,
+        opacity: 0.42,
+        roughness: 0.14,
+        metalness: 0.05,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.1,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function addDimensionSegment(p1, p2, colorHex, tickSize = 6) {
+      const pts = [p1, p2];
+      const geo = new THREE.BufferGeometry().setFromPoints(pts);
+      const mat = new THREE.LineBasicMaterial({ color: colorHex });
+      dimsGroup.add(new THREE.Line(geo, mat));
+
+      const dir = new THREE.Vector3().subVectors(p2, p1);
+      const len = dir.length();
+      if (len > 0.001) {
+        dir.normalize();
+        const up = Math.abs(dir.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+        const side = new THREE.Vector3().crossVectors(dir, up).normalize().multiplyScalar(tickSize * 0.5);
+        for (const endPt of [p1, p2]) {
+          const tGeo = new THREE.BufferGeometry().setFromPoints([
+            endPt.clone().add(side),
+            endPt.clone().sub(side)
+          ]);
+          dimsGroup.add(new THREE.Line(tGeo, mat));
+        }
+      }
+    }
+
+    function rebuildDimensions(spec) {
+      while (dimsGroup.children.length > 0) {
+        dimsGroup.remove(dimsGroup.children[0]);
+      }
+      projectedDims = [];
+      if (!showDims) {
+        document.getElementById('dims-overlay').innerHTML = '';
+        return;
+      }
+
+      const { W, H, D, stepD, shelfY, frontHeights, levelDepths } = spec;
+      const pad = 18;
+
+      // Ancho total (W) - Azul cielo
+      const wA = new THREE.Vector3(-W / 2, 0, D / 2 + pad);
+      const wB = new THREE.Vector3(W / 2, 0, D / 2 + pad);
+      addDimensionSegment(wA, wB, 0x38bdf8, 8);
+      projectedDims.push({ pos: wA.clone().lerp(wB, 0.5), text: `W ${W.toFixed(0)} mm`, cls: 'dim-w' });
+
+      // Alto total (H) - Esmeralda
+      const hA = new THREE.Vector3(-W / 2 - pad, 0, -D / 2);
+      const hB = new THREE.Vector3(-W / 2 - pad, H, -D / 2);
+      addDimensionSegment(hA, hB, 0x34d399, 8);
+      projectedDims.push({ pos: hA.clone().lerp(hB, 0.5), text: `H ${H.toFixed(0)} mm`, cls: 'dim-h' });
+
+      // Profundidad total (D) - Ámbar
+      const dA = new THREE.Vector3(W / 2 + pad, 0, -D / 2);
+      const dB = new THREE.Vector3(W / 2 + pad, 0, D / 2);
+      addDimensionSegment(dA, dB, 0xfbbf24, 8);
+      projectedDims.push({ pos: dA.clone().lerp(dB, 0.5), text: `D ${D.toFixed(0)} mm`, cls: 'dim-d' });
+
+      // Laterales (Izquierdo y Derecho) - Cian
+      const sideH = Math.max(H, shelfY[2] + frontHeights[2] + spec.T);
+      const latL = new THREE.Vector3(-W / 2 - 6, sideH * 0.55, 0);
+      projectedDims.push({
+        pos: latL,
+        text: `L ${D.toFixed(0)}×${sideH.toFixed(0)} mm`,
+        cls: 'dim-side'
+      });
+      const latR = new THREE.Vector3(W / 2 + 6, sideH * 0.55, 0);
+      projectedDims.push({
+        pos: latR,
+        text: `L ${D.toFixed(0)}×${sideH.toFixed(0)} mm`,
+        cls: 'dim-side'
+      });
+
+      // Cotas por nivel (N1, N2, N3) - Barrera, base escalón (profundidad y ancho) y divisiones si existen
+      const levelClasses = ['dim-n1', 'dim-n2', 'dim-n3'];
+      const levelColors = [0xdb2777, 0x7c3aed, 0xea580c];
+      for (let i = 0; i < 3; i++) {
+        const y0 = shelfY[i];
+        const fH = frontHeights[i];
+        const curD = levelDepths[i];
+        const xEdge = W / 2 + 8;
+        const zFront = -D / 2 + curD;
+
+        // Barrera frontal
+        const pBot = new THREE.Vector3(xEdge, y0 + spec.T, zFront);
+        const pTop = new THREE.Vector3(xEdge, y0 + spec.T + fH, zFront);
+        addDimensionSegment(pBot, pTop, levelColors[i], 5);
+        projectedDims.push({
+          pos: pBot.clone().lerp(pTop, 0.5),
+          text: `N${i + 1} h:${fH.toFixed(0)} mm`,
+          cls: levelClasses[i]
+        });
+
+        // Ancho de la Base escalón (interior sin espigas y total con espigas laterales)
+        const wBaseY = y0 + spec.T + 1.5;
+        const wBaseZ = -D / 2 + curD * 0.5;
+        const wBaseA = new THREE.Vector3(-spec.innerW / 2, wBaseY, wBaseZ);
+        const wBaseB = new THREE.Vector3(spec.innerW / 2, wBaseY, wBaseZ);
+        addDimensionSegment(wBaseA, wBaseB, levelColors[i], 5);
+        projectedDims.push({
+          pos: wBaseA.clone().lerp(wBaseB, 0.5),
+          text: `B${i + 1} ${spec.innerW.toFixed(1)}×${curD.toFixed(1)} mm`,
+          cls: levelClasses[i]
+        });
+
+        // Tamaño de la división si hay divisores activos en este momento
+        if (params.dividers > 0) {
+          const dH = Math.max(8, fH - spec.T);
+          const dD = stepD;
+          const xDiv = -spec.innerW / 2 + (spec.innerW / (params.dividers + 1));
+          const zDiv = -D / 2 + curD - stepD * 0.5;
+          const pDivA = new THREE.Vector3(xDiv, y0 + spec.T, -D / 2 + curD - stepD);
+          const pDivB = new THREE.Vector3(xDiv, y0 + spec.T, -D / 2 + curD);
+          addDimensionSegment(pDivA, pDivB, 0xeab308, 4);
+          projectedDims.push({
+            pos: new THREE.Vector3(xDiv, y0 + spec.T + dH * 0.55, zDiv),
+            text: `Div${i + 1} ${dD.toFixed(1)}×${dH.toFixed(1)} mm`,
+            cls: 'dim-div'
+          });
+        }
+      }
+
+      renderDimensionLabels();
+    }
+
+    function renderDimensionLabels() {
+      const overlay = document.getElementById('dims-overlay');
+      const container = document.getElementById('canvas-container');
+      if (!overlay || !container || !camera || !showDims) return;
+      const rect = container.getBoundingClientRect();
+      const w = rect.width;
+      const h = rect.height;
+
+      if (overlay.children.length !== projectedDims.length) {
+        overlay.innerHTML = projectedDims.map(d => `<div class="dim-pill ${d.cls}">${d.text}</div>`).join('');
+      }
+
+      projectedDims.forEach((d, idx) => {
+        const el = overlay.children[idx];
+        if (!el) return;
+        const v = d.pos.clone().project(camera);
+        const visible = v.z < 1 && v.z > -1;
+        if (!visible) {
+          el.style.display = 'none';
+          return;
+        }
+        el.style.display = 'block';
+        el.style.left = `${(v.x * 0.5 + 0.5) * w}px`;
+        el.style.top = `${(-v.y * 0.5 + 0.5) * h}px`;
+      });
+    }
+
+    function createAcrylicMaterial() {
+      return new THREE.MeshPhysicalMaterial({
+        color: 0xe0f2fe,
+        transparent: true,
+        opacity: 0.34,
+        roughness: 0.08,
+        metalness: 0.05,
+        transmission: 0.65,
+        ior: 1.49,
+        thickness: 3.5,
+        reflectivity: 0.9,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.05,
+        depthWrite: false,
+        side: THREE.DoubleSide
+      });
+    }
+
+    function createEdgeLines(geometry) {
+      const edges = new THREE.EdgesGeometry(geometry, 12);
+      const lineMat = new THREE.LineBasicMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.9
+      });
+      return new THREE.LineSegments(edges, lineMat);
+    }
+
+    function addExplodableMesh(geometry, material, pos, explodeVec) {
+      const group = new THREE.Group();
+      const mesh = new THREE.Mesh(geometry, material);
+      const lines = createEdgeLines(geometry);
+      group.add(mesh);
+      group.add(lines);
+      group.position.copy(pos);
+      organizerGroup.add(group);
+      explodableParts.push({
+        group,
+        basePos: pos.clone(),
+        explodeVec: explodeVec.clone()
+      });
+      return group;
+    }
+
+    function rebuildOrganizer() {
+      while (organizerGroup.children.length > 0) {
+        organizerGroup.remove(organizerGroup.children[0]);
+      }
+      explodableParts = [];
+
+      const spec = computePartsSpec(params);
+      const { W, H, D, T, innerW, stepD, shelfY, frontHeights, levelDepths, sideProfilePoints, sideHoles, backPts, backHoles, shelfParts, frontParts, dividerParts } = spec;
+      const sideMat = createPieceMaterial(0x38bdf8);
+      const backMat = createPieceMaterial(0x2dd4bf);
+      const shelfColors = [0xf472b6, 0xa78bfa, 0xfb923c];
+      const frontColors = [0xec4899, 0x8b5cf6, 0xf97316];
+      const extrudeOpts = { depth: T, bevelEnabled: false };
+
+      const sideShape = createShapeFromPoints(sideProfilePoints, sideHoles);
+      const sideGeo = new THREE.ExtrudeGeometry(sideShape, extrudeOpts);
+      sideGeo.rotateY(-Math.PI / 2);
+
+      addExplodableMesh(
+        sideGeo,
+        sideMat,
+        new THREE.Vector3(-W / 2 + T, 0, -D / 2),
+        new THREE.Vector3(-95, 0, 0)
+      );
+      addExplodableMesh(
+        sideGeo,
+        sideMat,
+        new THREE.Vector3(W / 2, 0, -D / 2),
+        new THREE.Vector3(95, 0, 0)
+      );
+
+      const backShape = createShapeFromPoints(backPts, backHoles);
+      const backGeo = new THREE.ExtrudeGeometry(backShape, extrudeOpts);
+      addExplodableMesh(
+        backGeo,
+        backMat,
+        new THREE.Vector3(-innerW / 2, 0, -D / 2),
+        new THREE.Vector3(0, 0, -95)
+      );
+
+      for (let i = 0; i < 3; i++) {
+        const currentDepth = levelDepths[i];
+        const yBase = shelfY[i];
+        const fH = frontHeights[i];
+
+        const sSpec = shelfParts[i];
+        const shelfShape = createShapeFromPoints(sSpec.pts, sSpec.holes);
+        const shelfGeo = new THREE.ExtrudeGeometry(shelfShape, extrudeOpts);
+        shelfGeo.rotateX(Math.PI / 2);
+        addExplodableMesh(
+          shelfGeo,
+          createPieceMaterial(shelfColors[i]),
+          new THREE.Vector3(-innerW / 2, yBase + T, -D / 2),
+          new THREE.Vector3(0, (i - 1) * 35 - 15, (2 - i) * 15)
+        );
+
+        const fSpec = frontParts[i];
+        const frontShape = createShapeFromPoints(fSpec.pts);
+        const frontGeo = new THREE.ExtrudeGeometry(frontShape, extrudeOpts);
+        addExplodableMesh(
+          frontGeo,
+          createPieceMaterial(frontColors[i]),
+          new THREE.Vector3(-innerW / 2, yBase + T, -D / 2 + currentDepth - T),
+          new THREE.Vector3(0, i * 25, 65 + (2 - i) * 35)
+        );
+
+        if (params.dividers > 0 && dividerParts[i]) {
+          const dSpec = dividerParts[i];
+          const divShape = createShapeFromPoints(dSpec.pts);
+          const divGeo = new THREE.ExtrudeGeometry(divShape, extrudeOpts);
+          divGeo.rotateY(-Math.PI / 2);
+          const slots = params.dividers + 1;
+          for (let d = 1; d < slots; d++) {
+            const xPos = -innerW / 2 + (innerW / slots) * d + T / 2;
+            const zPos = -D / 2 + currentDepth - stepD;
+            addExplodableMesh(
+              divGeo,
+              createPieceMaterial(0xfacc15),
+              new THREE.Vector3(xPos, yBase + T, zPos),
+              new THREE.Vector3(0, 50 + i * 20, (2 - i) * 15)
+            );
+          }
+        }
+      }
+
+      applyExplode();
+      rebuildDimensions(spec);
+      updateUIStats(spec);
+      updateSyncCheck(spec);
+    }
+
+    function updateSyncCheck(spec) {
+      const el = document.getElementById('sync-check-text');
+      const badge = document.getElementById('sync-check-badge');
+      if (!el || !organizerGroup) return;
+      if (params.explode > 0) {
+        el.textContent = `Vista explotada (${params.explode}%) • Cotas teóricas: W ${spec.W.toFixed(1)} | H ${spec.H.toFixed(1)} | D ${spec.D.toFixed(1)} | Base int ${spec.innerW.toFixed(1)} mm`;
+        badge.className = badge.className.replace('border-emerald-500/40 bg-emerald-950/85 text-emerald-200', 'border-amber-500/40 bg-amber-950/85 text-amber-200');
+        return;
+      }
+      organizerGroup.updateMatrixWorld(true);
+      const box = new THREE.Box3().setFromObject(organizerGroup);
+      const bx = (box.max.x - box.min.x);
+      const by = (box.max.y - box.min.y);
+      const bz = (box.max.z - box.min.z);
+      const matchW = Math.abs(bx - spec.W) < 0.6;
+      const matchD = Math.abs(bz - spec.D) < 0.6;
+      const ok = matchW && matchD;
+      el.textContent = `${ok ? '✓ Igual' : '≠ Revisar'} 3D vs Slider: W ${bx.toFixed(1)}/${spec.W.toFixed(1)} | H3D ${by.toFixed(1)}/H ${spec.H.toFixed(1)} | D ${bz.toFixed(1)}/${spec.D.toFixed(1)} | Base int ${spec.innerW.toFixed(1)} mm`;
+    }
+
+    function applyExplode() {
+      const t = params.explode / 100;
+      for (const item of explodableParts) {
+        item.group.position.copy(item.basePos).addScaledVector(item.explodeVec, t);
+      }
+      updateSyncCheck(computePartsSpec(params));
+    }
+
+    // =========================================================================
+    // ACTUALIZACIÓN DE ESTADÍSTICAS Y DESPIECE
+    // =========================================================================
+    function updateUIStats(spec) {
+      let totalAreaMm2 = 0;
+      let totalPerimMm = 0;
+      let totalPieces = 0;
+
+      const listEl = document.getElementById('parts-list');
+      listEl.innerHTML = '';
+
+      for (const part of spec.parts) {
+        totalAreaMm2 += part.area * part.qty;
+        totalPerimMm += part.perim * part.qty;
+        totalPieces += part.qty;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-900/80 border border-slate-800/80 rounded-xl px-3 py-2';
+        row.innerHTML = `
+          <div>
+            <p class="font-medium text-slate-200 leading-tight">${part.name}</p>
+            <p class="text-[11px] text-slate-400">${part.w.toFixed(1)} × ${part.h.toFixed(1)} mm${part.holes && part.holes.length ? ` • ${part.holes.length} ranuras` : ''}</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 font-semibold text-[11px]">×${part.qty}</span>
+        `;
+        listEl.appendChild(row);
+      }
+
+      document.getElementById('stat-area-mm').textContent = `${Math.round(totalAreaMm2).toLocaleString('es-ES')} mm²`;
+      document.getElementById('stat-cut-mm').textContent = `${totalPerimMm.toFixed(1)} mm`;
+      document.getElementById('stat-pieces').textContent = `${totalPieces} piezas totales`;
+
+      document.getElementById('badge-dims').textContent =
+        `${params.width} × ${params.height} × ${params.depth} mm • Acrílico ${params.thickness} mm • Encastres`;
+    }
+
+    // =========================================================================
+    // GENERACIÓN DE ARCHIVO SVG 1:1 EN MILÍMETROS CON ESPIGAS Y RANURAS
+    // =========================================================================
+    function generateLaserSVG() {
+      const spec = computePartsSpec(params);
+      const margin = 12;
+      const maxRowWidth = Math.max(620, spec.innerW * 2 + margin * 4);
+
+      const items = [];
+      for (const part of spec.parts) {
+        for (let q = 0; q < part.qty; q++) {
+          items.push({ ...part, label: `${part.name}` });
+        }
+      }
+
+      let curX = margin;
+      let curY = margin;
+      let rowH = 0;
+      let sheetW = 0;
+
+      const placed = items.map(item => {
+        if (curX + item.w + margin > maxRowWidth && curX > margin) {
+          curX = margin;
+          curY += rowH + margin;
+          rowH = 0;
+        }
+        const p = { ...item, x: curX, y: curY };
+        curX += item.w + margin;
+        if (curX > sheetW) sheetW = curX;
+        if (item.h > rowH) rowH = item.h;
+        return p;
+      });
+
+      const sheetH = curY + rowH + margin;
+
+      let cutPaths = '';
+      let labelTexts = '';
+
+      for (const p of placed) {
+        const ox = p.x + (p.offsetX || 0);
+        const oy = p.y;
+        const bodyH = p.bodyH || p.h;
+
+        const ptsStr = p.pts
+          .map(pt => `${(ox + pt.x).toFixed(2)},${(oy + (bodyH - pt.y)).toFixed(2)}`)
+          .join(' ');
+        cutPaths += `    <polygon points="${ptsStr}" />\n`;
+
+        if (p.holes && p.holes.length) {
+          for (const hl of p.holes) {
+            const hx = ox + hl.x;
+            const hy = oy + (bodyH - (hl.y + hl.h));
+            cutPaths += `    <rect x="${hx.toFixed(2)}" y="${hy.toFixed(2)}" width="${hl.w.toFixed(2)}" height="${hl.h.toFixed(2)}" />\n`;
+          }
+        }
+
+        const cx = p.x + p.w / 2;
+        const cy = p.y + p.h / 2;
+        const fontSize = Math.max(3.0, Math.min(5.5, Math.min(p.w, p.h) * 0.13));
+        labelTexts += `    <text x="${cx.toFixed(2)}" y="${(cy - fontSize * 0.35).toFixed(2)}" font-size="${fontSize.toFixed(2)}" text-anchor="middle">${escapeXml(p.name)}</text>\n`;
+        labelTexts += `    <text x="${cx.toFixed(2)}" y="${(cy + fontSize * 0.95).toFixed(2)}" font-size="${(fontSize * 0.85).toFixed(2)}" text-anchor="middle">${p.w.toFixed(1)} x ${p.h.toFixed(1)} mm (${params.thickness}mm)</text>\n`;
+      }
+
+      const svg = `<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     width="${sheetW.toFixed(2)}mm"
+     height="${sheetH.toFixed(2)}mm"
+     viewBox="0 0 ${sheetW.toFixed(2)} ${sheetH.toFixed(2)}">
+  <title>Organizador Acrílico 3 Niveles - Encastres ${params.thickness}mm - Corte Láser 1:1</title>
+  <g id="CORTE_LASER" fill="none" stroke="#FF0000" stroke-width="0.1mm" stroke-linejoin="round">
+${cutPaths}  </g>
+  <g id="ETIQUETAS_REFERENCIA" fill="#0000FF" font-family="Arial, sans-serif">
+${labelTexts}  </g>
+</svg>`;
+
+      return { svg, sheetW, sheetH };
+    }
+
+    function escapeXml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    function downloadSVG() {
+      const { svg } = generateLaserSVG();
+      const blob = new Blob([svg], { type: 'image/svg+xml;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `organizador_acrilico_${params.width}x${params.height}x${params.depth}mm_encastre_${params.thickness}mm.svg`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('SVG con encastres descargado (1:1 mm)');
+    }
+
+    function openPreviewModal() {
+      const { svg, sheetW, sheetH } = generateLaserSVG();
+      document.getElementById('svg-preview-container').innerHTML = svg;
+      document.getElementById('modal-sheet-size').textContent =
+        `Hoja SVG: ${sheetW.toFixed(1)} × ${sheetH.toFixed(1)} mm (escala 1:1 • acrílico ${params.thickness} mm • kerf ${params.kerf.toFixed(2)} mm)`;
+      const modal = document.getElementById('svg-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePreviewModal() {
+      const modal = document.getElementById('svg-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 2800);
+    }
+
+    function bindControls() {
+      const map = [
+        { id: 'input-width', key: 'width', valId: 'val-width' },
+        { id: 'input-height', key: 'height', valId: 'val-height' },
+        { id: 'input-depth', key: 'depth', valId: 'val-depth' },
+        { id: 'input-thickness', key: 'thickness', valId: 'val-thickness' },
+        { id: 'input-kerf', key: 'kerf', valId: 'val-kerf', fmt: v => v.toFixed(2) },
+        { id: 'input-dividers', key: 'dividers', valId: 'val-dividers', extra: v => document.getElementById('val-slots').textContent = `(${v + 1} ${v + 1 === 1 ? 'espacio' : 'espacios'})` },
+        { id: 'input-front-h1', key: 'frontH1', valId: 'val-front-h1' },
+        { id: 'input-front-h2', key: 'frontH2', valId: 'val-front-h2' },
+        { id: 'input-front-h3', key: 'frontH3', valId: 'val-front-h3' }
+      ];
+
+      map.forEach(item => {
+        const el = document.getElementById(item.id);
+        el.addEventListener('input', () => {
+          const val = parseFloat(el.value);
+          params[item.key] = val;
+          document.getElementById(item.valId).textContent = item.fmt ? item.fmt(val) : val;
+          if (item.extra) item.extra(val);
+          rebuildOrganizer();
+        });
+      });
+
+      const explodeEl = document.getElementById('input-explode');
+      explodeEl.addEventListener('input', () => {
+        params.explode = parseFloat(explodeEl.value);
+        document.getElementById('val-explode').textContent = params.explode;
+        applyExplode();
+      });
+
+      document.getElementById('btn-reset-dims').addEventListener('click', () => {
+        Object.assign(params, DEFAULT_PARAMS);
+        document.getElementById('input-width').value = params.width;
+        document.getElementById('val-width').textContent = params.width;
+        document.getElementById('input-height').value = params.height;
+        document.getElementById('val-height').textContent = params.height;
+        document.getElementById('input-depth').value = params.depth;
+        document.getElementById('val-depth').textContent = params.depth;
+        document.getElementById('input-thickness').value = params.thickness;
+        document.getElementById('val-thickness').textContent = params.thickness;
+        document.getElementById('input-kerf').value = params.kerf;
+        document.getElementById('val-kerf').textContent = params.kerf.toFixed(2);
+        document.getElementById('input-dividers').value = params.dividers;
+        document.getElementById('val-dividers').textContent = params.dividers;
+        document.getElementById('val-slots').textContent = `(${params.dividers + 1} espacios)`;
+        document.getElementById('input-front-h1').value = params.frontH1;
+        document.getElementById('val-front-h1').textContent = params.frontH1;
+        document.getElementById('input-front-h2').value = params.frontH2;
+        document.getElementById('val-front-h2').textContent = params.frontH2;
+        document.getElementById('input-front-h3').value = params.frontH3;
+        document.getElementById('val-front-h3').textContent = params.frontH3;
+        document.getElementById('input-explode').value = 0;
+        document.getElementById('val-explode').textContent = 0;
+        rebuildOrganizer();
+      });
+
+      document.getElementById('btn-reset-view').addEventListener('click', () => {
+        camera.position.set(360, 260, 420);
+        controls.target.set(0, 90, 0);
+        controls.update();
+      });
+
+      document.getElementById('btn-toggle-grid').addEventListener('click', () => {
+        gridHelper.visible = !gridHelper.visible;
+      });
+      document.getElementById('btn-toggle-dims').addEventListener('click', (e) => {
+        showDims = !showDims;
+        e.currentTarget.classList.toggle('opacity-50', !showDims);
+        rebuildDimensions(computePartsSpec(params));
+      });
+      document.getElementById('btn-toggle-colors').addEventListener('click', (e) => {
+        colorByPart = !colorByPart;
+        e.currentTarget.classList.toggle('border-fuchsia-400', colorByPart);
+        rebuildOrganizer();
+      });
+
+      document.getElementById('btn-download-svg').addEventListener('click', downloadSVG);
+      document.getElementById('btn-preview-svg').addEventListener('click', openPreviewModal);
+      document.getElementById('btn-close-modal').addEventListener('click', closePreviewModal);
+      document.getElementById('btn-modal-close-2').addEventListener('click', closePreviewModal);
+      document.getElementById('btn-modal-download').addEventListener('click', downloadSVG);
+
+      document.getElementById('svg-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'svg-modal') closePreviewModal();
+      });
+    }
+
+    function initScene() {
+      const container = document.getElementById('canvas-container');
+      const rect = container.getBoundingClientRect();
+      const width = Math.max(1, Math.floor(rect.width || container.clientWidth || window.innerWidth));
+      const height = Math.max(1, Math.floor(rect.height || container.clientHeight || window.innerHeight * 0.6));
+
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(42, width / height, 1, 3000);
+      camera.position.set(360, 260, 420);
+
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      } catch (err) {
+        container.innerHTML = '<div class="w-full h-full flex items-center justify-center p-6 text-center text-sm text-rose-300">No se pudo iniciar WebGL en este navegador.</div>';
+        return;
+      }
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.15;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      if (typeof THREE.OrbitControls === 'function') {
+        controls = new THREE.OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.dampingFactor = 0.07;
+        controls.target.set(0, 90, 0);
+        controls.update();
+      }
+
+      const ambientLight = new THREE.AmbientLight(0xdbeafe, 0.85);
+      scene.add(ambientLight);
+
+      const keyLight = new THREE.DirectionalLight(0xffffff, 1.15);
+      keyLight.position.set(280, 420, 320);
+      scene.add(keyLight);
+
+      const fillLight = new THREE.DirectionalLight(0x7dd3fc, 0.65);
+      fillLight.position.set(-320, 180, -240);
+      scene.add(fillLight);
+
+      const rimLight = new THREE.PointLight(0x38bdf8, 0.7, 1200);
+      rimLight.position.set(0, 260, -260);
+      scene.add(rimLight);
+
+      gridHelper = new THREE.GridHelper(900, 36, 0x38bdf8, 0x1e293b);
+      gridHelper.position.y = -0.5;
+      scene.add(gridHelper);
+
+      organizerGroup = new THREE.Group();
+      scene.add(organizerGroup);
+      dimsGroup = new THREE.Group();
+      scene.add(dimsGroup);
+
+      rebuildOrganizer();
+
+      window.addEventListener('resize', () => {
+        const r = container.getBoundingClientRect();
+        const w = Math.max(1, Math.floor(r.width || container.clientWidth || window.innerWidth));
+        const h = Math.max(1, Math.floor(r.height || container.clientHeight || window.innerHeight * 0.6));
+        camera.aspect = w / h;
+        camera.updateProjectionMatrix();
+        renderer.setSize(w, h);
+      });
+
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (controls) controls.update();
+      if (renderer && scene && camera) {
+        renderer.render(scene, camera);
+        renderDimensionLabels();
+      }
+    }
+
+    window.addEventListener('load', () => {
+      bindControls();
+      initScene();
+    });
+  </script>
+</body>
+</html>

@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const CFG = window.SEVEN_CONFIG;
-  const APP_VERSION = "2026-11-18 b";
+  const APP_VERSION = "2026-12-22 a";
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -101,6 +101,7 @@
     cots: { label: "Cotizaciones", icon: ICON.cots, roles: ["administrador", "editor", "cotizador"] },
     clientes: { label: "Clientes", icon: ICON.clientes, roles: ["administrador", "editor", "cotizador"] },
     prod: { label: "Producción", icon: ICON.prod, roles: ["administrador", "editor"] },
+    figuras: { label: "Figura Corte", icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M20 4 8.1 15.9"/></svg>', roles: ["administrador", "editor", "cotizador"] },
     prov: { label: "Proveedores", icon: ICON.prov, roles: ["administrador", "editor"] },
     stats: { label: "Estadísticas", icon: ICON.stats, roles: ["administrador"] },
     users: { label: "Usuarios", icon: ICON.users, roles: ["administrador"] },
@@ -236,12 +237,29 @@
     if (!S.user) return;
     // refresco en vivo: no pisar formularios abiertos
     if (soft && !$("#modal").hidden) return;
-    if (soft && S.view === "prov") return;
+    if (soft && (S.view === "prov" || S.view === "figuras")) return; // no recargar el diseñador abierto
     destroyCharts();
-    const v = { config: vConfig, notas: vNotas, cots: vCots, clientes: vClientes, prod: vProd, prov: vProv, stats: vStats, users: vUsers }[S.view];
+    const v = { config: vConfig, notas: vNotas, cots: vCots, clientes: vClientes, prod: vProd, prov: vProv, stats: vStats, users: vUsers, figuras: vFiguras }[S.view];
     if (v) v();
   }
   const content = () => $("#content");
+
+  /* ============================ FIGURA CORTE ============================ */
+  // Para agregar otra figura: copiar su HTML en /figuras y sumar una línea aquí.
+  const FIGURAS = [
+    { file: "mostrador-acrilico.html", nombre: "Mostrador acrílico", info: "Organizador de 3 niveles con encastres" },
+    { file: "lampara-de-trapan.html", nombre: "Lámpara de Trapán", info: "Lámpara paramétrica de costillas" },
+    { file: "porta-vasos-acrilico.html", nombre: "Porta vasos", info: "Porta vasos de whisky con LED en acrílico" }
+  ];
+  function vFiguras() {
+    const sel = FIGURAS.find((x) => x.file === S.ui.figura);
+    const ops = FIGURAS.map((x) => '<button type="button" class="fig-op' + (x === sel ? " active" : "") + '" aria-pressed="' + (x === sel) + '" data-fig="' + x.file + '"><b>' + x.nombre + "</b><span>" + x.info + "</span></button>").join("");
+    const visor = sel
+      ? '<p class="fig-bar"><a href="figuras/' + sel.file + '" target="_blank" rel="noopener">Abrir en pantalla completa</a></p><iframe class="fig-frame" src="figuras/' + sel.file + '" title="' + sel.nombre + '" sandbox="allow-scripts allow-downloads allow-modals"></iframe>'
+      : '<p class="fig-vacio">Elige una figura para abrir su diseñador.</p>';
+    content().innerHTML = '<div class="fig-ops">' + ops + "</div>" + visor;
+    $$(".fig-op").forEach((b) => { b.onclick = () => { S.ui.figura = b.dataset.fig; vFiguras(); }; });
+  }
 
   /* ============================ HELPERS DE ESTADO ============================ */
   const debe = (n) => r2(Math.max(num(n.saldo), num(n.total) - num(n.a_cuenta)));

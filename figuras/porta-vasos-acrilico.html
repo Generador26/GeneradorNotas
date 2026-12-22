@@ -1,0 +1,1558 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Porta Vasos LED en Acrílico - Visor 3D y Corte Láser</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Three.js y OrbitControls -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090d16;
+            color: #f8fafc;
+            overflow: hidden;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+        /* Estilizado de scrollbars para paneles */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.5);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(99, 102, 241, 0.5);
+            border-radius: 9999px;
+        }
+        /* Slider personalizado */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: transparent;
+            cursor: pointer;
+            touch-action: pan-y;
+        }
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 8px;
+            border-radius: 9999px;
+            background: #1e293b;
+            border: 1px solid #334155;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -7px;
+            background-color: #38bdf8;
+            height: 22px;
+            width: 22px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(56, 189, 248, 0.8);
+            border: 2px solid #ffffff;
+        }
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.88);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="antialiased">
+
+    <!-- Contenedor del Lienzo 3D -->
+    <div id="canvas-container"></div>
+
+    <!-- Barra Superior / Header Compacto en Móvil -->
+    <header class="fixed top-2.5 left-2.5 right-2.5 sm:top-3 sm:left-3 sm:right-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
+        <div class="glass-panel px-3 py-2 sm:px-4 sm:py-2.5 rounded-2xl shadow-xl pointer-events-auto flex items-center gap-2.5 min-w-0">
+            <div class="w-8 h-8 sm:w-9 sm:h-9 shrink-0 rounded-xl bg-sky-500/20 border border-sky-400/40 flex items-center justify-center text-sky-400">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                </svg>
+            </div>
+            <div class="truncate">
+                <h1 class="text-xs sm:text-base font-bold text-white leading-tight truncate">Porta Vasos Whisky LED</h1>
+                <p id="header-subtitle" class="text-[10px] sm:text-[11px] text-slate-400 truncate">Acrílico 3.0 mm Paramétrico</p>
+            </div>
+        </div>
+
+        <!-- Botones de Navegación Principal (Vista 3D vs Plano Corte Láser 2D) -->
+        <div class="glass-panel p-1 sm:p-1.5 rounded-2xl shadow-xl pointer-events-auto flex items-center gap-1 shrink-0">
+            <button id="btn-tab-3d" onclick="switchMode('3d')" class="px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950 shadow-lg shadow-sky-500/25 transition-all flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2-1M4 7l2 1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" />
+                </svg>
+                <span>3D</span>
+            </button>
+            <button id="btn-tab-2d" onclick="switchMode('2d')" class="px-2.5 py-2 sm:px-3.5 sm:py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition-all flex items-center gap-1.5">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" />
+                </svg>
+                <span class="hidden sm:inline">Plano Corte Láser (2D)</span>
+                <span class="sm:hidden">Corte 2D</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Panel de Controles: Bottom Sheet con Pestañas en Móvil / Sidebar en Escritorio -->
+    <aside id="controls-panel" class="fixed bottom-2.5 left-2.5 right-2.5 sm:left-auto sm:top-20 sm:bottom-auto sm:right-3 sm:w-80 z-20 glass-panel rounded-2xl shadow-2xl flex flex-col overflow-hidden transition-all duration-300">
+        
+        <!-- Barra de Pestañas Móvil + Botón Minimizar (Visible solo en pantallas < sm) -->
+        <div class="flex sm:hidden items-center justify-between gap-1 p-1.5 bg-slate-950/80 border-b border-slate-800">
+            <div class="flex items-center gap-1 overflow-x-auto no-scrollbar flex-1">
+                <button onclick="selectMobileTab('dims')" data-mtab="dims" class="mobile-tab-btn px-2.5 py-2 rounded-xl text-[11px] font-bold bg-sky-500 text-slate-950 shrink-0 transition">
+                    📐 Medidas
+                </button>
+                <button onclick="selectMobileTab('acrylic')" data-mtab="acrylic" class="mobile-tab-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold text-slate-300 bg-slate-900 shrink-0 transition">
+                    🧩 Grosor/Despiece
+                </button>
+                <button onclick="selectMobileTab('led')" data-mtab="led" class="mobile-tab-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold text-slate-300 bg-slate-900 shrink-0 transition">
+                    💡 LED RGB
+                </button>
+                <button onclick="selectMobileTab('views')" data-mtab="views" class="mobile-tab-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold text-slate-300 bg-slate-900 shrink-0 transition">
+                    👁️ Vistas
+                </button>
+            </div>
+            <button id="btn-toggle-drawer" onclick="toggleMobileDrawer()" aria-label="Minimizar panel" class="p-2 rounded-xl bg-slate-800 text-slate-200 hover:text-white shrink-0 border border-slate-700">
+                <svg id="drawer-chevron" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 transition-transform duration-200" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+        </div>
+
+        <!-- Contenido Desplazable de Controles -->
+        <div id="controls-body" class="p-3 sm:p-4 max-h-[38vh] sm:max-h-[calc(100vh-6.5rem)] overflow-y-auto flex flex-col gap-3.5">
+            
+            <!-- SECCIÓN 1: Dimensiones Paramétricas (Ancho, Largo, Alturas) -->
+            <div data-section="dims" class="control-section bg-slate-900/80 p-3 rounded-xl border border-sky-500/30 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                        </svg>
+                        Medidas y Alturas (mm)
+                    </span>
+                    <button onclick="resetDimensions()" class="text-[11px] text-slate-400 hover:text-white underline py-0.5 px-1">Restaurar</button>
+                </div>
+
+                <!-- Ancho Total (W) -->
+                <div>
+                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                        <span>Ancho Bandeja (X)</span>
+                        <span id="width-value" class="font-mono font-bold text-sky-300">260 mm</span>
+                    </div>
+                    <input type="range" id="width-slider" min="210" max="360" step="2" value="260" oninput="updateDimensionParam('width', this.value)" class="w-full">
+                </div>
+
+                <!-- Largo / Profundidad (D) -->
+                <div>
+                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                        <span>Largo / Profundidad (Z)</span>
+                        <span id="depth-value" class="font-mono font-bold text-sky-300">180 mm</span>
+                    </div>
+                    <input type="range" id="depth-slider" min="140" max="260" step="2" value="180" oninput="updateDimensionParam('depth', this.value)" class="w-full">
+                </div>
+
+                <!-- Altura Placa Superior de Círculos -->
+                <div>
+                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                        <span>Altura Placa Círculos</span>
+                        <span id="holder-y-value" class="font-mono font-bold text-emerald-300">48 mm</span>
+                    </div>
+                    <input type="range" id="holder-y-slider" min="32" max="64" step="1" value="48" oninput="updateDimensionParam('holderY', this.value)" class="w-full">
+                </div>
+
+                <!-- Altura Base Blanca Difusora -->
+                <div>
+                    <div class="flex justify-between text-xs text-slate-300 mb-1">
+                        <span>Altura Base Blanca LED</span>
+                        <span id="base-y-value" class="font-mono font-bold text-purple-300">15 mm</span>
+                    </div>
+                    <input type="range" id="base-y-slider" min="8" max="28" step="1" value="15" oninput="updateDimensionParam('baseY', this.value)" class="w-full">
+                </div>
+            </div>
+
+            <!-- SECCIÓN 2: Grosor de Acrílico y Despiece -->
+            <div data-section="acrylic" class="control-section hidden sm:flex flex-col gap-3">
+                <!-- Control de Grosor de Acrílico Paramétrico -->
+                <div class="bg-slate-900/80 p-3 rounded-xl border border-amber-500/30">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="thickness-slider" class="text-xs font-semibold uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />
+                            </svg>
+                            Grosor Acrílico (t)
+                        </label>
+                        <span id="thickness-value" class="text-xs font-mono font-bold bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-md">3.0 mm</span>
+                    </div>
+                    <input type="range" id="thickness-slider" min="2" max="8" step="0.5" value="3" class="w-full my-1.5">
+                    <div class="grid grid-cols-4 gap-1.5 mt-1.5">
+                        <button onclick="setAcrylicThickness(3)" data-thick="3" class="thick-preset-btn py-2 sm:py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs sm:text-[11px] transition">3 mm</button>
+                        <button onclick="setAcrylicThickness(4)" data-thick="4" class="thick-preset-btn py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs sm:text-[11px] transition">4 mm</button>
+                        <button onclick="setAcrylicThickness(5)" data-thick="5" class="thick-preset-btn py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs sm:text-[11px] transition">5 mm</button>
+                        <button onclick="setAcrylicThickness(6)" data-thick="6" class="thick-preset-btn py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs sm:text-[11px] transition">6 mm</button>
+                    </div>
+                </div>
+
+                <!-- Control de Despiece (Exploded View) -->
+                <div class="bg-slate-900/70 p-3 rounded-xl border border-slate-800">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="explode-slider" class="text-xs font-semibold uppercase tracking-wider text-sky-400 flex items-center gap-1.5">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4" />
+                            </svg>
+                            Despiece de Armado
+                        </label>
+                        <span id="explode-value" class="text-xs font-mono font-bold bg-sky-500/20 text-sky-300 px-2 py-0.5 rounded-md">0%</span>
+                    </div>
+                    <input type="range" id="explode-slider" min="0" max="100" value="0" class="w-full my-1.5">
+                    <div class="grid grid-cols-3 gap-1.5 text-[11px] text-slate-300 mt-1.5">
+                        <button onclick="setExplode(0)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium">Armado 0%</button>
+                        <button onclick="setExplode(50)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium">Base 50%</button>
+                        <button onclick="setExplode(100)" class="py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 font-medium">Total 100%</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- SECCIÓN 3: Control Avanzado LED RGB bajo la Base Blanca -->
+            <div data-section="led" class="control-section hidden sm:block bg-slate-900/80 p-3 rounded-xl border border-purple-500/30 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold uppercase tracking-wider text-purple-300 flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-purple-400 animate-pulse"></span>
+                        LED RGB Base Blanca
+                    </span>
+                    <button id="btn-led-power" onclick="toggleLedPower()" class="px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500 text-slate-950 shadow shadow-emerald-500/30 transition">
+                        ENCENDIDO
+                    </button>
+                </div>
+
+                <!-- Paleta de Colores RGB y Modos -->
+                <div class="grid grid-cols-4 gap-1.5" id="rgb-palette">
+                    <button onclick="setRgbPreset('white')" data-rgb="white" title="Blanco Puro" class="rgb-btn py-2 px-1 rounded-lg border border-sky-400 bg-sky-500/20 text-[10px] font-semibold text-white flex flex-col items-center gap-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-white shadow-[0_0_8px_#ffffff]"></span>
+                        Blanco
+                    </button>
+                    <button onclick="setRgbPreset('rainbow')" data-rgb="rainbow" title="Ciclo Arcoíris RGB" class="rgb-btn py-2 px-1 rounded-lg border border-slate-700 bg-slate-800/80 text-[10px] font-semibold text-slate-300 flex flex-col items-center gap-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-gradient-to-tr from-pink-500 via-emerald-400 to-sky-400"></span>
+                        RGB Ciclo
+                    </button>
+                    <button onclick="setRgbPreset('cyan')" data-rgb="cyan" title="Azul Neón" class="rgb-btn py-2 px-1 rounded-lg border border-slate-700 bg-slate-800/80 text-[10px] font-semibold text-slate-300 flex flex-col items-center gap-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]"></span>
+                        Azul
+                    </button>
+                    <button onclick="setRgbPreset('magenta')" data-rgb="magenta" title="Magenta Neón" class="rgb-btn py-2 px-1 rounded-lg border border-slate-700 bg-slate-800/80 text-[10px] font-semibold text-slate-300 flex flex-col items-center gap-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-fuchsia-500 shadow-[0_0_8px_#d946ef]"></span>
+                        Magenta
+                    </button>
+                    <button onclick="setRgbPreset('emerald')" data-rgb="emerald" title="Verde Esmeralda" class="rgb-btn py-2 px-1 rounded-lg border border-slate-700 bg-slate-800/80 text-[10px] font-semibold text-slate-300 flex flex-col items-center gap-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+                        Verde
+                    </button>
+                    <button onclick="setRgbPreset('amber')" data-rgb="amber" title="Ámbar Whisky" class="rgb-btn py-2 px-1 rounded-lg border border-slate-700 bg-slate-800/80 text-[10px] font-semibold text-slate-300 flex flex-col items-center gap-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24]"></span>
+                        Ámbar
+                    </button>
+                    <button onclick="setRgbPreset('red')" data-rgb="red" title="Rojo Intenso" class="rgb-btn py-2 px-1 rounded-lg border border-slate-700 bg-slate-800/80 text-[10px] font-semibold text-slate-300 flex flex-col items-center gap-1">
+                        <span class="w-3.5 h-3.5 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e]"></span>
+                        Rojo
+                    </button>
+                    <label title="Selector de Color Libre" class="py-2 px-1 rounded-lg border border-slate-700 bg-slate-800/80 hover:border-slate-500 text-[10px] font-semibold text-slate-300 flex flex-col items-center gap-1 cursor-pointer">
+                        <input type="color" id="custom-rgb-picker" value="#38bdf8" oninput="setCustomRgbColor(this.value)" class="w-3.5 h-3.5 p-0 border-0 bg-transparent cursor-pointer">
+                        Libre
+                    </label>
+                </div>
+
+                <!-- Intensidad de Brillo -->
+                <div>
+                    <div class="flex justify-between text-xs text-slate-400 mb-1">
+                        <span>Intensidad Irradiación Base</span>
+                        <span id="brightness-value" class="font-mono text-slate-200">85%</span>
+                    </div>
+                    <input type="range" id="brightness-slider" min="10" max="150" value="85" oninput="setLedBrightness(this.value)" class="w-full">
+                </div>
+            </div>
+
+            <!-- SECCIÓN 4: Vistas de Cámara y Visibilidad -->
+            <div data-section="views" class="control-section hidden sm:flex flex-col gap-3">
+                <div>
+                    <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1.5">Vistas de Cámara</span>
+                    <div class="grid grid-cols-4 gap-1.5">
+                        <button onclick="setCameraView('iso')" class="py-2 px-2 rounded-lg bg-slate-800/90 hover:bg-sky-500/20 hover:border-sky-400/50 border border-slate-700 text-xs font-medium text-slate-200 transition">Iso 3D</button>
+                        <button onclick="setCameraView('front')" class="py-2 px-2 rounded-lg bg-slate-800/90 hover:bg-sky-500/20 hover:border-sky-400/50 border border-slate-700 text-xs font-medium text-slate-200 transition">Frontal</button>
+                        <button onclick="setCameraView('side')" class="py-2 px-2 rounded-lg bg-slate-800/90 hover:bg-sky-500/20 hover:border-sky-400/50 border border-slate-700 text-xs font-medium text-slate-200 transition">Lateral</button>
+                        <button onclick="setCameraView('top')" class="py-2 px-2 rounded-lg bg-slate-800/90 hover:bg-sky-500/20 hover:border-sky-400/50 border border-slate-700 text-xs font-medium text-slate-200 transition">Superior</button>
+                    </div>
+                </div>
+
+                <!-- Opciones de Visualización -->
+                <div class="space-y-1.5 pt-2 border-t border-slate-800">
+                    <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-slate-800/50">
+                        <span class="text-xs font-medium text-slate-200">Mostrar 6 Vasos de Whisky/Shot</span>
+                        <input type="checkbox" id="toggle-glasses" checked onchange="toggleGlasses(this.checked)" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-slate-800/50">
+                        <span class="text-xs font-medium text-slate-200">Resaltar Bordes de Corte Acrílico</span>
+                        <input type="checkbox" id="toggle-edges" checked onchange="toggleEdges(this.checked)" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                    </label>
+                    <label class="flex items-center justify-between cursor-pointer p-1.5 rounded-lg hover:bg-slate-800/50">
+                        <span class="text-xs font-medium text-slate-200">Mostrar Cotas / Medidas 3D</span>
+                        <input type="checkbox" id="toggle-dims" checked onchange="toggleDimensions(this.checked)" class="w-4 h-4 accent-sky-500 rounded cursor-pointer">
+                    </label>
+                </div>
+
+                <!-- Guía rápida de ensamblaje -->
+                <div class="hidden sm:block bg-slate-950/60 p-2.5 rounded-xl border border-slate-800/80 text-[11px] text-slate-300 space-y-1">
+                    <p class="font-semibold text-amber-400">Estructura Cámara LED (Base Blanca):</p>
+                    <p>• Debajo de la placa <b>Blanca Opalina</b> va un marco hueco con tira LED RGB perimetral y paso trasero de cable/batería.</p>
+                    <p>• Al encender el LED RGB, el difusor blanco distribuye la luz de manera pareja e ilumina los 6 vasos desde abajo.</p>
+                </div>
+            </div>
+        </div>
+    </aside>
+
+    <!-- Leyenda inferior izquierda (Solo en escritorio) -->
+    <div id="legend-3d" class="hidden sm:flex fixed bottom-3 left-3 z-20 glass-panel px-3.5 py-2 rounded-xl text-[11px] text-slate-300 items-center gap-4">
+        <span>🖱️ <b>Clic Izq:</b> Rotar</span>
+        <span>🖱️ <b>Rueda:</b> Zoom</span>
+        <span>🖱️ <b>Clic Der:</b> Mover</span>
+    </div>
+
+    <!-- Modal / Vista 2D: Plano de Corte Láser (SVG) -->
+    <section id="laser-plan-view" class="hidden fixed inset-0 z-30 bg-slate-950/95 backdrop-blur-md pt-20 pb-6 px-4 sm:px-8 overflow-y-auto">
+        <div class="max-w-6xl mx-auto">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-800">
+                <div>
+                    <h2 class="text-xl sm:text-2xl font-bold text-white flex items-center gap-2">
+                        <span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span>
+                        Plano Vectorial para Corte Láser (Escala 1:1 en mm)
+                    </h2>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1">
+                        Diseño paramétrico listo para exportar a Illustrator, CorelDRAW o LightBurn. Líneas rojas = Corte exterior/interior.
+                    </p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <button onclick="downloadLaserSVG()" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs sm:text-sm shadow-lg shadow-emerald-500/20 transition flex items-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        Descargar Archivo SVG (Corte Láser)
+                    </button>
+                    <button onclick="switchMode('3d')" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs sm:text-sm border border-slate-700 transition">
+                        Volver al 3D
+                    </button>
+                </div>
+            </div>
+
+            <!-- Resumen de Materiales y Especificaciones -->
+            <div class="grid grid-cols-1 sm:grid-cols-4 gap-3 mb-6">
+                <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl">
+                    <span class="text-[11px] uppercase text-slate-400 font-semibold">Dimensiones Totales</span>
+                    <p id="spec-card-dims" class="text-base font-bold text-white mt-0.5">260 × 180 × 72 mm</p>
+                    <span class="text-[11px] text-sky-400">Capacidad: 6 Vasos (2×3)</span>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl">
+                    <span class="text-[11px] uppercase text-slate-400 font-semibold">Acrílico Transparente</span>
+                    <p id="spec-card-thick" class="text-base font-bold text-amber-400 mt-0.5">Espesor 3.0 mm</p>
+                    <span class="text-[11px] text-slate-400">2 Laterales + Placa 6 Hoyos + Fondo</span>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl">
+                    <span class="text-[11px] uppercase text-slate-400 font-semibold">Base Blanca Difusora LED</span>
+                    <p id="spec-card-diff" class="text-base font-bold text-white mt-0.5">Espesor 3.0 mm Opalino</p>
+                    <span class="text-[11px] text-purple-400">Con cámara inferior para tira RGB</span>
+                </div>
+                <div class="bg-slate-900/90 border border-slate-800 p-3.5 rounded-xl">
+                    <span class="text-[11px] uppercase text-slate-400 font-semibold">Diámetro Perforaciones</span>
+                    <p class="text-base font-bold text-emerald-400 mt-0.5">Ø 54.0 mm</p>
+                    <span class="text-[11px] text-slate-400">Ajustable según diámetro de tu vaso</span>
+                </div>
+            </div>
+
+            <!-- Contenedor Visual del Plano SVG -->
+            <div class="bg-[#0d1322] border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-inner overflow-x-auto">
+                <div id="svg-preview-container" class="min-w-[780px] flex justify-center">
+                    <!-- Aquí se inyecta dinámicamente el SVG exacto -->
+                </div>
+            </div>
+
+            <!-- Notificación toast interna -->
+            <div id="toast-msg" class="hidden fixed bottom-6 right-6 bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-2xl text-sm font-medium z-50">
+                ¡Plano SVG descargado correctamente!
+            </div>
+        </div>
+    </section>
+
+    <script>
+        // =========================================================================
+        // 1. ESPECIFICACIONES PARAMÉTRICAS DEL PORTAVASOS EN ACRÍLICO (en mm)
+        // =========================================================================
+        const DEFAULT_SPEC = {
+            totalWidth: 260,      // Ancho total X (mm)
+            totalDepth: 180,      // Largo / Profundidad Z (mm)
+            sideHeight: 72,       // Altura total de paredes laterales Y (mm)
+            acrylicThick: 3.0,    // Grosor de lámina acrílica editable (mm)
+            holderElevation: 48,  // Altura de la placa superior con 6 círculos (mm)
+            baseWhiteY: 15,       // Altura superior de la base blanca difusora (mm)
+            ledBoxHeight: 12,     // Altura cámara interna para tira LED RGB (mm)
+            holeDiameter: 54,     // Diámetro perforación vasos (mm)
+            tabLength: 24,        // Largo de cada espiga de encastre (mm)
+            cornerRadius: 14,     // Radio esquinas superiores laterales (mm)
+            handleWidth: 84,      // Ancho manija calada lateral (mm)
+            handleHeight: 20      // Alto manija calada lateral (mm)
+        };
+
+        const SPEC = { ...DEFAULT_SPEC };
+        const SCALE = 0.1; // 10 mm = 1 unidad Three.js
+
+        // Variables globales Three.js
+        let scene, camera, renderer, controls;
+        let trayGroup, glassesGroup, dimensionsGroup;
+        let partsMap = {};
+        let edgeLines = [];
+        const clock = new THREE.Clock();
+
+        // Estado de iluminación LED RGB
+        const ledState = {
+            power: true,
+            preset: 'white',
+            customHex: '#38bdf8',
+            brightness: 85
+        };
+
+        const RGB_PRESETS = {
+            white: '#f8fafc',
+            cyan: '#22d3ee',
+            magenta: '#e879f9',
+            emerald: '#34d399',
+            amber: '#fbbf24',
+            red: '#fb7185'
+        };
+
+        // Materiales compartidos
+        let matAcrylicClear, matWhiteDiffuser, matLedStrip, matLedGlowCore;
+        let trayPointLights = [];
+
+        /**
+         * Inicializa la escena 3D, luces, cámara, controles y construye el modelo.
+         */
+        function init3D() {
+            const container = document.getElementById('canvas-container');
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x090d16);
+            scene.fog = new THREE.FogExp2(0x090d16, 0.008);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 500);
+            camera.position.set(26, 22, 28);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.15;
+            container.appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.07;
+            controls.maxPolarAngle = Math.PI * 0.49;
+            controls.minDistance = 12;
+            controls.maxDistance = 95;
+            controls.target.set(0, 4, 0);
+
+            // Iluminación ambiental y de estudio
+            const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 0.75);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.95);
+            dirLight.position.set(18, 32, 22);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            scene.add(dirLight);
+
+            const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.4);
+            rimLight.position.set(-22, 16, -18);
+            scene.add(rimLight);
+
+            // Piso oscuro reflectante sutil con grilla
+            const floorGeo = new THREE.PlaneGeometry(160, 160);
+            const floorMat = new THREE.MeshStandardMaterial({
+                color: 0x070b12,
+                roughness: 0.35,
+                metalness: 0.2
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -0.02;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            const gridHelper = new THREE.GridHelper(60, 30, 0x1e293b, 0x111827);
+            scene.add(gridHelper);
+
+            // Inicializar materiales paramétricos
+            matAcrylicClear = new THREE.MeshPhysicalMaterial({
+                color: 0xdbeafe,
+                transparent: true,
+                opacity: 0.36,
+                roughness: 0.08,
+                metalness: 0.05,
+                reflectivity: 0.9,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.05,
+                depthWrite: false,
+                side: THREE.DoubleSide
+            });
+
+            matWhiteDiffuser = new THREE.MeshStandardMaterial({
+                color: 0xf8fafc,
+                emissive: new THREE.Color(0xf8fafc),
+                emissiveIntensity: 0.75,
+                roughness: 0.35,
+                metalness: 0.05
+            });
+
+            matLedStrip = new THREE.MeshStandardMaterial({
+                color: 0xffffff,
+                emissive: new THREE.Color(0xf8fafc),
+                emissiveIntensity: 1.8,
+                roughness: 0.2
+            });
+
+            matLedGlowCore = new THREE.MeshBasicMaterial({
+                color: 0xf8fafc,
+                transparent: true,
+                opacity: 0.55
+            });
+
+            // Grupos principales
+            trayGroup = new THREE.Group();
+            glassesGroup = new THREE.Group();
+            dimensionsGroup = new THREE.Group();
+            scene.add(trayGroup);
+            scene.add(glassesGroup);
+            scene.add(dimensionsGroup);
+
+            // Listeners de sliders existentes
+            const thickSlider = document.getElementById('thickness-slider');
+            if (thickSlider) {
+                thickSlider.addEventListener('input', (e) => setAcrylicThickness(parseFloat(e.target.value)));
+            }
+            const explodeSlider = document.getElementById('explode-slider');
+            if (explodeSlider) {
+                explodeSlider.addEventListener('input', (e) => setExplode(parseFloat(e.target.value)));
+            }
+            window.addEventListener('resize', onWindowResize);
+
+            // Construir geometría completa inicial
+            rebuildFullModel();
+        }
+
+        /**
+         * Reconstruye todo el ensamblaje 3D, los 6 vasos y las cotas cuando cambia cualquier medida.
+         */
+        function rebuildFullModel() {
+            // Sincronizar altura de cámara LED con altura de base blanca
+            SPEC.ledBoxHeight = Math.max(4, SPEC.baseWhiteY - SPEC.acrylicThick);
+            SPEC.sideHeight = Math.max(SPEC.holderElevation + 20, 64);
+
+            // Limpiar grupos previos
+            while (trayGroup.children.length > 0) trayGroup.remove(trayGroup.children[0]);
+            while (glassesGroup.children.length > 0) glassesGroup.remove(glassesGroup.children[0]);
+            while (dimensionsGroup.children.length > 0) dimensionsGroup.remove(dimensionsGroup.children[0]);
+            edgeLines = [];
+            partsMap = {};
+            trayPointLights = [];
+
+            buildAcrylicTrayAssembly();
+            buildSixWhiskyGlasses();
+            buildDimensionsAndGuides();
+            applyLedVisuals();
+            updateUIHeadersAndSpecs();
+
+            const expVal = parseFloat(document.getElementById('explode-slider')?.value || 0);
+            updateExplodedView(expVal);
+        }
+
+        /**
+         * Crea el contorno 2D (THREE.Shape) de una placa horizontal con espigas laterales exactas.
+         */
+        function createTabbedPlateShape(totalW, totalD, thick, tabLen) {
+            const shape = new THREE.Shape();
+            const halfW = totalW / 2;
+            const halfD = totalD / 2;
+            const innerHalfW = halfW - thick;
+            const z1 = -totalD * 0.26;
+            const z2 = totalD * 0.26;
+            const ht = tabLen / 2;
+
+            shape.moveTo(-innerHalfW, -halfD);
+            shape.lineTo(innerHalfW, -halfD);
+            // Borde derecho con 2 espigas
+            shape.lineTo(innerHalfW, z1 - ht);
+            shape.lineTo(halfW, z1 - ht);
+            shape.lineTo(halfW, z1 + ht);
+            shape.lineTo(innerHalfW, z1 + ht);
+            shape.lineTo(innerHalfW, z2 - ht);
+            shape.lineTo(halfW, z2 - ht);
+            shape.lineTo(halfW, z2 + ht);
+            shape.lineTo(innerHalfW, z2 + ht);
+            shape.lineTo(innerHalfW, halfD);
+            // Borde frontal
+            shape.lineTo(-innerHalfW, halfD);
+            // Borde izquierdo con 2 espigas
+            shape.lineTo(-innerHalfW, z2 + ht);
+            shape.lineTo(-halfW, z2 + ht);
+            shape.lineTo(-halfW, z2 - ht);
+            shape.lineTo(-innerHalfW, z2 - ht);
+            shape.lineTo(-innerHalfW, z1 + ht);
+            shape.lineTo(-halfW, z1 + ht);
+            shape.lineTo(-halfW, z1 - ht);
+            shape.lineTo(-innerHalfW, z1 - ht);
+            shape.closePath();
+
+            return shape;
+        }
+
+        /**
+         * Crea la pared lateral con esquinas redondeadas, manija calada y 6 ranuras de encastre.
+         */
+        function createSideWallGeometry(depth, height, thick, tabLen) {
+            const shape = new THREE.Shape();
+            const halfD = depth / 2;
+            const r = Math.min(SPEC.cornerRadius * SCALE, halfD * 0.4, height * 0.35);
+
+            shape.moveTo(-halfD, 0);
+            shape.lineTo(-halfD, height - r);
+            shape.absarc(-halfD + r, height - r, r, Math.PI, Math.PI / 2, true);
+            shape.lineTo(halfD - r, height);
+            shape.absarc(halfD - r, height - r, r, Math.PI / 2, 0, true);
+            shape.lineTo(halfD, 0);
+            shape.closePath();
+
+            // Calado de manija superior
+            const mw = Math.min(SPEC.handleWidth * SCALE, depth * 0.62);
+            const mh = SPEC.handleHeight * SCALE;
+            const mr = mh / 2;
+            const my = height - 0.8 * SCALE - mh / 2;
+            if (my - mr > SPEC.holderElevation * SCALE + thick + 0.3) {
+                const handleHole = new THREE.Path();
+                handleHole.absarc(-mw / 2 + mr, my, mr, Math.PI / 2, -Math.PI / 2, false);
+                handleHole.lineTo(mw / 2 - mr, my - mr);
+                handleHole.absarc(mw / 2 - mr, my, mr, -Math.PI / 2, Math.PI / 2, false);
+                handleHole.closePath();
+                shape.holes.push(handleHole);
+            }
+
+            // 6 ranuras (mortajas) para encastrar las 3 placas horizontales
+            const zPositions = [-depth * 0.26, depth * 0.26];
+            const ySlots = [
+                0,
+                SPEC.baseWhiteY * SCALE - thick,
+                SPEC.holderElevation * SCALE
+            ];
+
+            ySlots.forEach((sy) => {
+                zPositions.forEach((sz) => {
+                    const slot = new THREE.Path();
+                    slot.moveTo(sz - tabLen / 2, sy);
+                    slot.lineTo(sz + tabLen / 2, sy);
+                    slot.lineTo(sz + tabLen / 2, sy + thick);
+                    slot.lineTo(sz - tabLen / 2, sy + thick);
+                    slot.closePath();
+                    shape.holes.push(slot);
+                });
+            });
+
+            const geom = new THREE.ExtrudeGeometry(shape, {
+                depth: thick,
+                bevelEnabled: false,
+                curveSegments: 24
+            });
+            geom.rotateY(Math.PI / 2);
+            return geom;
+        }
+
+        /**
+         * Añade malla con bordes láser opcionales al grupo principal.
+         */
+        function createAcrylicPiece(geometry, material, name) {
+            const mesh = new THREE.Mesh(geometry, material);
+            mesh.name = name;
+            mesh.castShadow = true;
+            mesh.receiveShadow = true;
+
+            const edgesGeo = new THREE.EdgesGeometry(geometry, 25);
+            const edgesMat = new THREE.LineBasicMaterial({
+                color: name === 'whiteDiffuser' ? 0xffffff : 0x38bdf8,
+                transparent: true,
+                opacity: 0.45
+            });
+            const lines = new THREE.LineSegments(edgesGeo, edgesMat);
+            lines.visible = document.getElementById('toggle-edges')?.checked ?? true;
+            mesh.add(lines);
+            edgeLines.push(lines);
+
+            trayGroup.add(mesh);
+            return mesh;
+        }
+
+        /**
+         * Ensambla todas las piezas del porta vasos en 3D con medidas y grosor exactos.
+         */
+        function buildAcrylicTrayAssembly() {
+            const W = SPEC.totalWidth * SCALE;
+            const D = SPEC.totalDepth * SCALE;
+            const H = SPEC.sideHeight * SCALE;
+            const t = SPEC.acrylicThick * SCALE;
+            const tabL = SPEC.tabLength * SCALE;
+            const baseWhiteBottomY = (SPEC.baseWhiteY - SPEC.acrylicThick) * SCALE;
+            const holderY = SPEC.holderElevation * SCALE;
+
+            // 1. Tapa Inferior de Base
+            const bottomShape = createTabbedPlateShape(W, D, t, tabL);
+            const bottomGeo = new THREE.ExtrudeGeometry(bottomShape, { depth: t, bevelEnabled: false });
+            bottomGeo.rotateX(Math.PI / 2);
+            const bottomMesh = createAcrylicPiece(bottomGeo, matAcrylicClear, 'bottomPlate');
+            bottomMesh.position.set(0, t, 0);
+            partsMap.bottomPlate = { mesh: bottomMesh, basePos: new THREE.Vector3(0, t, 0), explodeDir: new THREE.Vector3(0, -2.8, 0) };
+
+            // 2. Marco Separador Cámara LED RGB en U + Tira LED interna
+            const ledChamberGroup = new THREE.Group();
+            const rimH = Math.max(0.15, baseWhiteBottomY - t);
+            const innerW = W - 2 * t - 0.04;
+            const rimD = D - 0.16;
+            const rimThick = 0.85;
+
+            const rimShape = new THREE.Shape();
+            const gap = 1.8;
+            rimShape.moveTo(-gap / 2, rimD / 2);
+            rimShape.lineTo(-innerW / 2, rimD / 2);
+            rimShape.lineTo(-innerW / 2, -rimD / 2);
+            rimShape.lineTo(innerW / 2, -rimD / 2);
+            rimShape.lineTo(innerW / 2, rimD / 2);
+            rimShape.lineTo(gap / 2, rimD / 2);
+            rimShape.lineTo(gap / 2, rimD / 2 - rimThick);
+            rimShape.lineTo(innerW / 2 - rimThick, rimD / 2 - rimThick);
+            rimShape.lineTo(innerW / 2 - rimThick, -rimD / 2 + rimThick);
+            rimShape.lineTo(-innerW / 2 + rimThick, -rimD / 2 + rimThick);
+            rimShape.lineTo(-innerW / 2 + rimThick, rimD / 2 - rimThick);
+            rimShape.lineTo(-gap / 2, rimD / 2 - rimThick);
+            rimShape.closePath();
+
+            const rimGeo = new THREE.ExtrudeGeometry(rimShape, { depth: rimH, bevelEnabled: false });
+            rimGeo.rotateX(Math.PI / 2);
+            const rimMesh = new THREE.Mesh(rimGeo, matAcrylicClear);
+            rimMesh.position.y = rimH;
+            ledChamberGroup.add(rimMesh);
+
+            // Tira LED RGB perimetral interna
+            const stripW = innerW - rimThick * 2.3;
+            const stripD = rimD - rimThick * 2.3;
+            const stripH = Math.min(0.45, rimH * 0.7);
+            const stripFrame = new THREE.Mesh(
+                new THREE.BoxGeometry(stripW, stripH, stripD),
+                matLedGlowCore
+            );
+            stripFrame.position.y = rimH * 0.5;
+            ledChamberGroup.add(stripFrame);
+
+            // Puntos LED SMD visibles alrededor
+            const ledCountX = 8;
+            const ledCountZ = 6;
+            const diodeGeo = new THREE.BoxGeometry(0.28, stripH * 0.85, 0.14);
+            for (let i = 0; i < ledCountX; i++) {
+                const lx = -stripW / 2 + (stripW / (ledCountX - 1)) * i;
+                [-stripD / 2, stripD / 2].forEach((lz) => {
+                    const d = new THREE.Mesh(diodeGeo, matLedStrip);
+                    d.position.set(lx, rimH * 0.52, lz);
+                    ledChamberGroup.add(d);
+                });
+            }
+            for (let j = 1; j < ledCountZ - 1; j++) {
+                const lz = -stripD / 2 + (stripD / (ledCountZ - 1)) * j;
+                [-stripW / 2, stripW / 2].forEach((lx) => {
+                    const d = new THREE.Mesh(diodeGeo, matLedStrip);
+                    d.rotation.y = Math.PI / 2;
+                    d.position.set(lx, rimH * 0.52, lz);
+                    ledChamberGroup.add(d);
+                });
+            }
+
+            ledChamberGroup.position.set(0, t, 0);
+            trayGroup.add(ledChamberGroup);
+            partsMap.ledChamber = { mesh: ledChamberGroup, basePos: new THREE.Vector3(0, t, 0), explodeDir: new THREE.Vector3(0, -1.2, 0) };
+
+            // 3. Base Blanca Opalina Difusora LED (donde apoyan los vasos)
+            const diffuserShape = createTabbedPlateShape(W, D, t, tabL);
+            const diffuserGeo = new THREE.ExtrudeGeometry(diffuserShape, { depth: t, bevelEnabled: false });
+            diffuserGeo.rotateX(Math.PI / 2);
+            const diffuserMesh = createAcrylicPiece(diffuserGeo, matWhiteDiffuser, 'whiteDiffuser');
+            diffuserMesh.position.set(0, SPEC.baseWhiteY * SCALE, 0);
+            partsMap.whiteDiffuser = { mesh: diffuserMesh, basePos: new THREE.Vector3(0, SPEC.baseWhiteY * SCALE, 0), explodeDir: new THREE.Vector3(0, 0.8, 0) };
+
+            // Luces reales que irradian desde la base blanca hacia arriba (vasos) y abajo
+            const lightPositions = [
+                [-W * 0.25, SPEC.baseWhiteY * SCALE + 0.6, 0],
+                [W * 0.25, SPEC.baseWhiteY * SCALE + 0.6, 0],
+                [0, SPEC.baseWhiteY * SCALE - 0.3, 0]
+            ];
+            lightPositions.forEach((pos, idx) => {
+                const ptLight = new THREE.PointLight(0xffffff, idx === 2 ? 1.1 : 1.4, 24, 1.6);
+                ptLight.position.set(pos[0], pos[1], pos[2]);
+                diffuserMesh.add(ptLight);
+                trayPointLights.push(ptLight);
+            });
+
+            // 4. Placa Superior Portavasos con 6 Perforaciones (2x3)
+            const holderShape = createTabbedPlateShape(W, D, t, tabL);
+            const holeR = (SPEC.holeDiameter / 2) * SCALE;
+            const colStepX = (W - 2 * t) * 0.305;
+            const rowStepZ = D * 0.24;
+            const colsX = [-colStepX, 0, colStepX];
+            const rowsZ = [-rowStepZ, rowStepZ];
+
+            rowsZ.forEach((rz) => {
+                colsX.forEach((cx) => {
+                    const hole = new THREE.Path();
+                    hole.absarc(cx, rz, holeR, 0, Math.PI * 2, true);
+                    holderShape.holes.push(hole);
+                });
+            });
+
+            const holderGeo = new THREE.ExtrudeGeometry(holderShape, {
+                depth: t,
+                bevelEnabled: false,
+                curveSegments: 36
+            });
+            holderGeo.rotateX(Math.PI / 2);
+            const holderMesh = createAcrylicPiece(holderGeo, matAcrylicClear, 'topHolderPlate');
+            holderMesh.position.set(0, holderY + t, 0);
+            partsMap.topHolderPlate = { mesh: holderMesh, basePos: new THREE.Vector3(0, holderY + t, 0), explodeDir: new THREE.Vector3(0, 3.6, 0) };
+
+            // 5. Paredes Laterales Izquierda y Derecha
+            const leftWallGeo = createSideWallGeometry(D, H, t, tabL);
+            const leftWallMesh = createAcrylicPiece(leftWallGeo, matAcrylicClear, 'leftWall');
+            leftWallMesh.position.set(-W / 2, 0, 0);
+            partsMap.leftWall = { mesh: leftWallMesh, basePos: new THREE.Vector3(-W / 2, 0, 0), explodeDir: new THREE.Vector3(-4.2, 0, 0) };
+
+            const rightWallGeo = createSideWallGeometry(D, H, t, tabL);
+            const rightWallMesh = createAcrylicPiece(rightWallGeo, matAcrylicClear, 'rightWall');
+            rightWallMesh.position.set(W / 2 - t, 0, 0);
+            partsMap.rightWall = { mesh: rightWallMesh, basePos: new THREE.Vector3(W / 2 - t, 0, 0), explodeDir: new THREE.Vector3(4.2, 0, 0) };
+        }
+
+        /**
+         * Crea un vaso de whisky/shot realista con líquido de color translúcido.
+         */
+        function createSingleShotGlass(liquidHex) {
+            const glassGroup = new THREE.Group();
+            const rBottom = ((SPEC.holeDiameter / 2) - 1.5) * SCALE;
+            const rTop = rBottom * 1.12;
+            const glassH = Math.max(6.2, (SPEC.holderElevation - SPEC.baseWhiteY + 26) * SCALE);
+
+            // Perfil lathe del vaso de cristal grueso
+            const pts = [
+                new THREE.Vector2(0, 0),
+                new THREE.Vector2(rBottom, 0),
+                new THREE.Vector2(rTop, glassH),
+                new THREE.Vector2(rTop - 0.22, glassH),
+                new THREE.Vector2(rBottom - 0.2, 0.9),
+                new THREE.Vector2(0, 0.9)
+            ];
+            const glassGeo = new THREE.LatheGeometry(pts, 32);
+            const glassMat = new THREE.MeshPhysicalMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.34,
+                roughness: 0.06,
+                metalness: 0.05,
+                clearcoat: 1.0,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const glassMesh = new THREE.Mesh(glassGeo, glassMat);
+            glassGroup.add(glassMesh);
+
+            // Líquido interior
+            const liqH = glassH * 0.62;
+            const liqRBot = rBottom - 0.22;
+            const liqRTop = liqRBot + (rTop - rBottom) * 0.62;
+            const liqGeo = new THREE.CylinderGeometry(liqRTop, liqRBot, liqH, 28);
+            const liqMat = new THREE.MeshPhysicalMaterial({
+                color: new THREE.Color(liquidHex),
+                emissive: new THREE.Color(liquidHex),
+                emissiveIntensity: 0.28,
+                transparent: true,
+                opacity: 0.82,
+                roughness: 0.12
+            });
+            const liqMesh = new THREE.Mesh(liqGeo, liqMat);
+            liqMesh.position.y = 0.92 + liqH / 2;
+            glassGroup.add(liqMesh);
+
+            return glassGroup;
+        }
+
+        /**
+         * Posiciona los 6 vasos (2 filas x 3 columnas) apoyados exactamente sobre la base blanca.
+         */
+        function buildSixWhiskyGlasses() {
+            const W = SPEC.totalWidth * SCALE;
+            const D = SPEC.totalDepth * SCALE;
+            const t = SPEC.acrylicThick * SCALE;
+            const colStepX = (W - 2 * t) * 0.305;
+            const rowStepZ = D * 0.24;
+
+            const colsX = [-colStepX, 0, colStepX];
+            const rowsZ = [-rowStepZ, rowStepZ];
+            const colors = ['#ec4899', '#10b981', '#f59e0b', '#38bdf8', '#a855f7', '#eab308'];
+
+            let idx = 0;
+            rowsZ.forEach((rz) => {
+                colsX.forEach((cx) => {
+                    const glass = createSingleShotGlass(colors[idx % colors.length]);
+                    const baseY = SPEC.baseWhiteY * SCALE;
+                    glass.position.set(cx, baseY, rz);
+                    glass.userData.baseY = baseY;
+                    glassesGroup.add(glass);
+                    idx++;
+                });
+            });
+        }
+
+        /**
+         * Construye etiquetas flotantes 3D con las dimensiones principales.
+         */
+        function buildDimensionsAndGuides() {
+            const W = SPEC.totalWidth * SCALE;
+            const D = SPEC.totalDepth * SCALE;
+            const H = SPEC.sideHeight * SCALE;
+
+            const lblW = createTextSprite(`Ancho: ${SPEC.totalWidth} mm`, '#38bdf8');
+            lblW.position.set(0, 0.6, D / 2 + 2.2);
+            dimensionsGroup.add(lblW);
+
+            const lblD = createTextSprite(`Largo: ${SPEC.totalDepth} mm`, '#38bdf8');
+            lblD.position.set(W / 2 + 2.5, 0.6, 0);
+            dimensionsGroup.add(lblD);
+
+            const lblH = createTextSprite(`Alto: ${SPEC.sideHeight} mm | t=${SPEC.acrylicThick.toFixed(1)}mm`, '#fbbf24');
+            lblH.position.set(-W / 2 - 2.2, H / 2, -D / 2);
+            dimensionsGroup.add(lblH);
+
+            dimensionsGroup.visible = document.getElementById('toggle-dims')?.checked ?? true;
+        }
+
+        /**
+         * Genera un Sprite de texto legible para cotas en el espacio 3D.
+         */
+        function createTextSprite(text, colorHex) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 512;
+            canvas.height = 96;
+            const ctx = canvas.getContext('2d');
+
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+            ctx.beginPath();
+            ctx.roundRect(16, 12, 480, 72, 20);
+            ctx.fill();
+            ctx.strokeStyle = colorHex;
+            ctx.lineWidth = 4;
+            ctx.stroke();
+
+            ctx.font = 'bold 30px Inter, sans-serif';
+            ctx.fillStyle = '#f8fafc';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(text, 256, 49);
+
+            const texture = new THREE.CanvasTexture(canvas);
+            const spriteMat = new THREE.SpriteMaterial({ map: texture, transparent: true });
+            const sprite = new THREE.Sprite(spriteMat);
+            sprite.scale.set(7.5, 1.4, 1);
+            return sprite;
+        }
+
+        // =========================================================================
+        // 2. CONTROLES PARAMÉTRICOS DE DIMENSIONES, GROSOR, DESPIECE Y LED RGB
+        // =========================================================================
+
+        function updateDimensionParam(param, rawVal) {
+            const val = parseFloat(rawVal);
+            if (param === 'width') {
+                SPEC.totalWidth = val;
+                document.getElementById('width-value').textContent = `${val} mm`;
+            } else if (param === 'depth') {
+                SPEC.totalDepth = val;
+                document.getElementById('depth-value').textContent = `${val} mm`;
+            } else if (param === 'holderY') {
+                SPEC.holderElevation = val;
+                document.getElementById('holder-y-value').textContent = `${val} mm`;
+                // Garantizar separación mínima entre base blanca y placa de círculos
+                if (SPEC.baseWhiteY > SPEC.holderElevation - 12) {
+                    SPEC.baseWhiteY = Math.max(8, SPEC.holderElevation - 12);
+                    document.getElementById('base-y-slider').value = SPEC.baseWhiteY;
+                    document.getElementById('base-y-value').textContent = `${SPEC.baseWhiteY} mm`;
+                }
+            } else if (param === 'baseY') {
+                SPEC.baseWhiteY = Math.min(val, SPEC.holderElevation - 12);
+                document.getElementById('base-y-slider').value = SPEC.baseWhiteY;
+                document.getElementById('base-y-value').textContent = `${SPEC.baseWhiteY} mm`;
+            }
+            rebuildFullModel();
+        }
+
+        function resetDimensions() {
+            Object.assign(SPEC, DEFAULT_SPEC);
+            document.getElementById('width-slider').value = SPEC.totalWidth;
+            document.getElementById('width-value').textContent = `${SPEC.totalWidth} mm`;
+            document.getElementById('depth-slider').value = SPEC.totalDepth;
+            document.getElementById('depth-value').textContent = `${SPEC.totalDepth} mm`;
+            document.getElementById('holder-y-slider').value = SPEC.holderElevation;
+            document.getElementById('holder-y-value').textContent = `${SPEC.holderElevation} mm`;
+            document.getElementById('base-y-slider').value = SPEC.baseWhiteY;
+            document.getElementById('base-y-value').textContent = `${SPEC.baseWhiteY} mm`;
+            setAcrylicThickness(SPEC.acrylicThick);
+        }
+
+        function setAcrylicThickness(mm) {
+            SPEC.acrylicThick = parseFloat(mm);
+            const slider = document.getElementById('thickness-slider');
+            if (slider) slider.value = SPEC.acrylicThick;
+            const badge = document.getElementById('thickness-value');
+            if (badge) badge.textContent = `${SPEC.acrylicThick.toFixed(1)} mm`;
+
+            document.querySelectorAll('.thick-preset-btn').forEach((btn) => {
+                const btnVal = parseFloat(btn.getAttribute('data-thick'));
+                if (Math.abs(btnVal - SPEC.acrylicThick) < 0.05) {
+                    btn.className = 'thick-preset-btn py-2 sm:py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-xs sm:text-[11px] transition';
+                } else {
+                    btn.className = 'thick-preset-btn py-2 sm:py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 font-medium text-xs sm:text-[11px] transition';
+                }
+            });
+
+            rebuildFullModel();
+        }
+
+        function updateUIHeadersAndSpecs() {
+            const sub = document.getElementById('header-subtitle');
+            if (sub) {
+                sub.textContent = `Acrílico ${SPEC.acrylicThick.toFixed(1)} mm • ${SPEC.totalWidth}×${SPEC.totalDepth} mm`;
+            }
+            const specDims = document.getElementById('spec-card-dims');
+            if (specDims) specDims.textContent = `${SPEC.totalWidth} × ${SPEC.totalDepth} × ${SPEC.sideHeight} mm`;
+            const specThick = document.getElementById('spec-card-thick');
+            if (specThick) specThick.textContent = `Espesor ${SPEC.acrylicThick.toFixed(1)} mm`;
+            const specDiff = document.getElementById('spec-card-diff');
+            if (specDiff) specDiff.textContent = `Espesor ${SPEC.acrylicThick.toFixed(1)} mm Opalino`;
+        }
+
+        function setExplode(percent) {
+            const val = Math.max(0, Math.min(100, percent));
+            const slider = document.getElementById('explode-slider');
+            if (slider) slider.value = val;
+            const label = document.getElementById('explode-value');
+            if (label) label.textContent = `${Math.round(val)}%`;
+            updateExplodedView(val);
+        }
+
+        function updateExplodedView(percent) {
+            const factor = percent / 100;
+            Object.values(partsMap).forEach((part) => {
+                if (part && part.mesh) {
+                    part.mesh.position.copy(part.basePos).addScaledVector(part.explodeDir, factor);
+                }
+            });
+
+            if (glassesGroup) {
+                glassesGroup.children.forEach((glass) => {
+                    glass.position.y = (glass.userData.baseY || 1.5) + factor * 6.5;
+                });
+            }
+        }
+
+        function toggleGlasses(visible) {
+            if (glassesGroup) glassesGroup.visible = visible;
+        }
+
+        function toggleEdges(visible) {
+            edgeLines.forEach((line) => {
+                line.visible = visible;
+            });
+        }
+
+        function toggleDimensions(visible) {
+            if (dimensionsGroup) dimensionsGroup.visible = visible;
+        }
+
+        // Controles LED RGB
+        function toggleLedPower() {
+            ledState.power = !ledState.power;
+            const btn = document.getElementById('btn-led-power');
+            if (btn) {
+                if (ledState.power) {
+                    btn.textContent = 'ENCENDIDO';
+                    btn.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-emerald-500 text-slate-950 shadow shadow-emerald-500/30 transition';
+                } else {
+                    btn.textContent = 'APAGADO';
+                    btn.className = 'px-3 py-1 rounded-full text-[11px] font-bold bg-slate-700 text-slate-300 transition';
+                }
+            }
+            applyLedVisuals();
+        }
+
+        function setRgbPreset(preset) {
+            ledState.preset = preset;
+            if (!ledState.power) toggleLedPower();
+
+            document.querySelectorAll('.rgb-btn').forEach((btn) => {
+                if (btn.getAttribute('data-rgb') === preset) {
+                    btn.classList.add('border-sky-400', 'bg-sky-500/20', 'text-white');
+                    btn.classList.remove('border-slate-700', 'bg-slate-800/80', 'text-slate-300');
+                } else {
+                    btn.classList.remove('border-sky-400', 'bg-sky-500/20', 'text-white');
+                    btn.classList.add('border-slate-700', 'bg-slate-800/80', 'text-slate-300');
+                }
+            });
+
+            applyLedVisuals();
+        }
+
+        function setCustomRgbColor(hex) {
+            ledState.preset = 'custom';
+            ledState.customHex = hex;
+            if (!ledState.power) toggleLedPower();
+            applyLedVisuals();
+        }
+
+        function setLedBrightness(val) {
+            ledState.brightness = parseFloat(val);
+            const label = document.getElementById('brightness-value');
+            if (label) label.textContent = `${Math.round(ledState.brightness)}%`;
+            applyLedVisuals();
+        }
+
+        function applyLedVisuals(overrideColor) {
+            if (!matWhiteDiffuser || !matLedStrip || !matLedGlowCore) return;
+
+            if (!ledState.power) {
+                matWhiteDiffuser.color.setHex(0xe2e8f0);
+                matWhiteDiffuser.emissive.setHex(0x000000);
+                matWhiteDiffuser.emissiveIntensity = 0;
+                matLedStrip.emissiveIntensity = 0;
+                matLedGlowCore.opacity = 0.05;
+                trayPointLights.forEach((l) => (l.intensity = 0));
+                return;
+            }
+
+            let activeColor;
+            if (overrideColor) {
+                activeColor = overrideColor;
+            } else if (ledState.preset === 'custom') {
+                activeColor = new THREE.Color(ledState.customHex);
+            } else {
+                const hex = RGB_PRESETS[ledState.preset] || RGB_PRESETS.white;
+                activeColor = new THREE.Color(hex);
+            }
+
+            const normBrightness = ledState.brightness / 100;
+
+            // La base blanca opalina se tiñe e irradia el color LED RGB desde abajo
+            const tintedDiffuser = new THREE.Color(0xffffff).lerp(activeColor, 0.55);
+            matWhiteDiffuser.color.copy(tintedDiffuser);
+            matWhiteDiffuser.emissive.copy(activeColor);
+            matWhiteDiffuser.emissiveIntensity = 0.85 * normBrightness;
+
+            matLedStrip.color.copy(activeColor);
+            matLedStrip.emissive.copy(activeColor);
+            matLedStrip.emissiveIntensity = 2.2 * normBrightness;
+
+            matLedGlowCore.color.copy(activeColor);
+            matLedGlowCore.opacity = Math.min(0.85, 0.5 * normBrightness);
+
+            trayPointLights.forEach((l, idx) => {
+                l.color.copy(activeColor);
+                l.intensity = (idx === 2 ? 1.2 : 1.6) * normBrightness;
+            });
+        }
+
+        /**
+         * Configura la cámara inicial adaptada al tamaño de pantalla (más alejada en móviles verticales).
+         */
+        function applyResponsiveInitialCamera() {
+            if (!camera || !controls) return;
+            const isMobilePortrait = window.innerWidth < 640 && window.innerHeight > window.innerWidth;
+            if (isMobilePortrait) {
+                camera.position.set(34, 29, 38);
+                controls.target.set(0, 2.2, 0);
+            } else {
+                camera.position.set(26, 22, 28);
+                controls.target.set(0, 4, 0);
+            }
+            controls.update();
+        }
+
+        /**
+         * Navegación por pestañas inferiores en dispositivos móviles y botón minimizar panel.
+         */
+        let isMobileDrawerCollapsed = false;
+
+        function selectMobileTab(tabName) {
+            if (isMobileDrawerCollapsed) {
+                toggleMobileDrawer();
+            }
+
+            document.querySelectorAll('.mobile-tab-btn').forEach((btn) => {
+                if (btn.getAttribute('data-mtab') === tabName) {
+                    btn.className = 'mobile-tab-btn px-2.5 py-2 rounded-xl text-[11px] font-bold bg-sky-500 text-slate-950 shrink-0 transition';
+                } else {
+                    btn.className = 'mobile-tab-btn px-2.5 py-2 rounded-xl text-[11px] font-semibold text-slate-300 bg-slate-900 shrink-0 transition';
+                }
+            });
+
+            document.querySelectorAll('.control-section').forEach((sec) => {
+                if (sec.getAttribute('data-section') === tabName) {
+                    sec.classList.remove('hidden');
+                    if (tabName === 'acrylic' || tabName === 'views') {
+                        sec.classList.add('flex');
+                    }
+                } else {
+                    sec.classList.add('hidden');
+                    sec.classList.remove('flex');
+                }
+            });
+        }
+
+        function toggleMobileDrawer() {
+            const body = document.getElementById('controls-body');
+            const chevron = document.getElementById('drawer-chevron');
+            if (!body || !chevron) return;
+
+            isMobileDrawerCollapsed = !isMobileDrawerCollapsed;
+            if (isMobileDrawerCollapsed) {
+                body.classList.add('hidden');
+                chevron.style.transform = 'rotate(180deg)';
+            } else {
+                body.classList.remove('hidden');
+                chevron.style.transform = 'rotate(0deg)';
+            }
+        }
+
+        /**
+         * Cambia el ángulo de cámara a vistas predefinidas (Isométrica, Frontal, Lateral, Superior).
+         */
+        function setCameraView(view) {
+            if (!camera || !controls) return;
+            const isMobile = window.innerWidth < 640;
+            const zoomFactor = isMobile ? 1.32 : 1.0;
+            controls.target.set(0, isMobile ? 2.2 : 4, 0);
+
+            switch (view) {
+                case 'front':
+                    camera.position.set(0, 9 * zoomFactor, 36 * zoomFactor);
+                    break;
+                case 'side':
+                    camera.position.set(36 * zoomFactor, 9 * zoomFactor, 0);
+                    break;
+                case 'top':
+                    camera.position.set(0, 42 * zoomFactor, 0.1);
+                    break;
+                case 'iso':
+                default:
+                    camera.position.set(26 * zoomFactor, 22 * zoomFactor, 28 * zoomFactor);
+                    break;
+            }
+            controls.update();
+        }
+
+        /**
+         * Alterna entre la vista 3D interactiva y el plano vectorial 2D de corte láser.
+         */
+        function switchMode(mode) {
+            const planView = document.getElementById('laser-plan-view');
+            const controlsPanel = document.getElementById('controls-panel');
+            const legend3d = document.getElementById('legend-3d');
+            const btn3d = document.getElementById('btn-tab-3d');
+            const btn2d = document.getElementById('btn-tab-2d');
+
+            if (mode === '2d') {
+                generateLaserSVG();
+                planView.classList.remove('hidden');
+                controlsPanel.classList.add('hidden');
+                if (legend3d) legend3d.classList.add('hidden');
+
+                btn2d.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-amber-500 text-slate-950 shadow-lg shadow-amber-500/25 transition-all flex items-center gap-1.5';
+                btn3d.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition-all flex items-center gap-1.5';
+            } else {
+                planView.classList.add('hidden');
+                controlsPanel.classList.remove('hidden');
+                if (legend3d) legend3d.classList.remove('hidden');
+
+                btn3d.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-sky-500 text-slate-950 shadow-lg shadow-sky-500/25 transition-all flex items-center gap-1.5';
+                btn2d.className = 'px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-300 hover:text-white hover:bg-slate-800/70 transition-all flex items-center gap-1.5';
+                onWindowResize();
+            }
+        }
+
+        /**
+         * Genera el plano SVG exacto en milímetros con todas las piezas del porta vasos
+         * usando el grosor paramétrico `SPEC.acrylicThick` seleccionado por el usuario.
+         */
+        function generateLaserSVG() {
+            const container = document.getElementById('svg-preview-container');
+            if (!container) return;
+
+            const W = SPEC.totalWidth;        // 260 mm
+            const D = SPEC.totalDepth;        // 180 mm
+            const H = SPEC.sideHeight;        // 72 mm
+            const t = SPEC.acrylicThick;      // Espesor dinámico en mm
+            const ledH = SPEC.ledBoxHeight;   // 12 mm
+            const holdY = SPEC.holderElevation; // 48 mm
+            const innerW = W - 2 * t;
+            const tabL = SPEC.tabLength;      // 24 mm
+            const holeR = SPEC.holeDiameter / 2; // 27 mm
+            const layersNeeded = Math.max(1, Math.round(ledH / t));
+
+            // Helper para generar polígono de placa con espigas de ancho exacto `t`
+            const buildTabbedPlatePath = (ox, oy) => {
+                const z1 = D * 0.24;
+                const z2 = D * 0.76;
+                const ht = tabL / 2;
+                return `M ${ox + t} ${oy}
+                        L ${ox + t + innerW} ${oy}
+                        L ${ox + t + innerW} ${oy + z1 - ht}
+                        L ${ox + t + innerW + t} ${oy + z1 - ht}
+                        L ${ox + t + innerW + t} ${oy + z1 + ht}
+                        L ${ox + t + innerW} ${oy + z1 + ht}
+                        L ${ox + t + innerW} ${oy + z2 - ht}
+                        L ${ox + t + innerW + t} ${oy + z2 - ht}
+                        L ${ox + t + innerW + t} ${oy + z2 + ht}
+                        L ${ox + t + innerW} ${oy + z2 + ht}
+                        L ${ox + t + innerW} ${oy + D}
+                        L ${ox + t} ${oy + D}
+                        L ${ox + t} ${oy + z2 + ht}
+                        L ${ox} ${oy + z2 + ht}
+                        L ${ox} ${oy + z2 - ht}
+                        L ${ox + t} ${oy + z2 - ht}
+                        L ${ox + t} ${oy + z1 + ht}
+                        L ${ox} ${oy + z1 + ht}
+                        L ${ox} ${oy + z1 - ht}
+                        L ${ox + t} ${oy + z1 - ht} Z`;
+            };
+
+            // 6 agujeros de vasos adaptados dinámicamente al ancho (innerW) y largo (D)
+            const colStepX = innerW * 0.305;
+            const rowStepY = D * 0.24;
+            const colsX = [t + innerW / 2 - colStepX, t + innerW / 2, t + innerW / 2 + colStepX];
+            const rowsY = [D / 2 - rowStepY, D / 2 + rowStepY];
+            let holesMarkup = '';
+            rowsY.forEach((ry) => {
+                colsX.forEach((cx) => {
+                    holesMarkup += `<circle cx="${20 + cx}" cy="${35 + ry}" r="${holeR}" fill="none" stroke="#ef4444" stroke-width="0.6"/>`;
+                    holesMarkup += `<line x1="${20 + cx - 4}" y1="${35 + ry}" x2="${20 + cx + 4}" y2="${35 + ry}" stroke="#38bdf8" stroke-width="0.3"/>`;
+                    holesMarkup += `<line x1="${20 + cx}" y1="${35 + ry - 4}" x2="${20 + cx}" y2="${35 + ry + 4}" stroke="#38bdf8" stroke-width="0.3"/>`;
+                });
+            });
+
+            // Helper para pared lateral con manija y 6 ranuras de grosor exacto `t`
+            const buildSideWallMarkup = (ox, oy, label) => {
+                const r = SPEC.cornerRadius;
+                const mw = SPEC.handleWidth;
+                const mh = SPEC.handleHeight;
+                const mr = mh / 2;
+                const myTop = 8;
+                const z1 = D * 0.24 - tabL / 2;
+                const z2 = D * 0.76 - tabL / 2;
+                const yTopSlot = H - holdY - t;
+                const yMidSlot = H - (t + ledH) - t;
+                const yBotSlot = H - t;
+
+                const outline = `M ${ox} ${oy + H}
+                                 L ${ox} ${oy + r}
+                                 A ${r} ${r} 0 0 1 ${ox + r} ${oy}
+                                 L ${ox + D - r} ${oy}
+                                 A ${r} ${r} 0 0 1 ${ox + D} ${oy + r}
+                                 L ${ox + D} ${oy + H} Z`;
+
+                const handle = `M ${ox + (D - mw) / 2 + mr} ${oy + myTop}
+                                L ${ox + (D + mw) / 2 - mr} ${oy + myTop}
+                                A ${mr} ${mr} 0 0 1 ${ox + (D + mw) / 2 - mr} ${oy + myTop + mh}
+                                L ${ox + (D - mw) / 2 + mr} ${oy + myTop + mh}
+                                A ${mr} ${mr} 0 0 1 ${ox + (D - mw) / 2 + mr} ${oy + myTop} Z`;
+
+                return `
+                    <g>
+                        <text x="${ox}" y="${oy - 5}" fill="#94a3b8" font-size="8" font-family="Inter, sans-serif" font-weight="600">${label} (${D}×${H} mm, t=${t.toFixed(1)}mm)</text>
+                        <path d="${outline}" fill="rgba(56,189,248,0.05)" stroke="#ef4444" stroke-width="0.6"/>
+                        <path d="${handle}" fill="none" stroke="#ef4444" stroke-width="0.6"/>
+                        <rect x="${ox + z1}" y="${oy + yTopSlot}" width="${tabL}" height="${t}" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+                        <rect x="${ox + z2}" y="${oy + yTopSlot}" width="${tabL}" height="${t}" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+                        <rect x="${ox + z1}" y="${oy + yMidSlot}" width="${tabL}" height="${t}" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+                        <rect x="${ox + z2}" y="${oy + yMidSlot}" width="${tabL}" height="${t}" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+                        <rect x="${ox + z1}" y="${oy + yBotSlot}" width="${tabL}" height="${t}" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+                        <rect x="${ox + z2}" y="${oy + yBotSlot}" width="${tabL}" height="${t}" fill="none" stroke="#ef4444" stroke-width="0.5"/>
+                    </g>
+                `;
+            };
+
+            // Marco separador cámara LED en U (con paso trasero de 18mm)
+            const rimOx = 20;
+            const rimOy = 245;
+            const rimW = innerW - 0.4;
+            const rimD = D - 1.6;
+            const rimB = 9;
+            const gap = 18;
+            const uRimPath = `M ${rimOx + (rimW - gap) / 2} ${rimOy + rimD}
+                              L ${rimOx} ${rimOy + rimD}
+                              L ${rimOx} ${rimOy}
+                              L ${rimOx + rimW} ${rimOy}
+                              L ${rimOx + rimW} ${rimOy + rimD}
+                              L ${rimOx + (rimW + gap) / 2} ${rimOy + rimD}
+                              L ${rimOx + (rimW + gap) / 2} ${rimOy + rimD - rimB}
+                              L ${rimOx + rimW - rimB} ${rimOy + rimD - rimB}
+                              L ${rimOx + rimW - rimB} ${rimOy + rimB}
+                              L ${rimOx + rimB} ${rimOy + rimB}
+                              L ${rimOx + rimB} ${rimOy + rimD - rimB}
+                              L ${rimOx + (rimW - gap) / 2} ${rimOy + rimD - rimB} Z`;
+
+            const svgContent = `
+                <svg id="laser-cut-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 460" width="100%" height="auto" class="max-w-full bg-[#090d16] rounded-xl border border-slate-800">
+                    <defs>
+                        <pattern id="laserGrid" width="10" height="10" patternUnits="userSpaceOnUse">
+                            <path d="M 10 0 L 0 0 0 10" fill="none" stroke="#1e293b" stroke-width="0.3"/>
+                        </pattern>
+                    </defs>
+                    <rect width="820" height="460" fill="url(#laserGrid)"/>
+                    <text x="20" y="18" fill="#38bdf8" font-size="9" font-family="Inter, sans-serif" font-weight="700">
+                        PLANO CORTE LÁSER 1:1 (mm) — ESPESOR ACRÍLICO t = ${t.toFixed(1)} mm | RANURAS CALIBRADAS A ${t.toFixed(1)} mm
+                    </text>
+
+                    <!-- PIEZA 1: Placa Superior Portavasos (6 Hoyos) -->
+                    <g>
+                        <text x="20" y="30" fill="#94a3b8" font-size="8" font-family="Inter, sans-serif" font-weight="600">1. PLACA SUPERIOR PORTAVASOS (Acrílico Transparente ${t.toFixed(1)}mm — 1 Pieza)</text>
+                        <path d="${buildTabbedPlatePath(20, 35)}" fill="rgba(56,189,248,0.06)" stroke="#ef4444" stroke-width="0.6"/>
+                        ${holesMarkup}
+                    </g>
+
+                    <!-- PIEZA 2: Placa Base Blanca Difusora LED -->
+                    <g>
+                        <text x="310" y="30" fill="#f8fafc" font-size="8" font-family="Inter, sans-serif" font-weight="600">2. BASE BLANCA DIFUSORA LED (Acrílico Blanco Opalino ${t.toFixed(1)}mm — 1 Pieza)</text>
+                        <path d="${buildTabbedPlatePath(310, 35)}" fill="rgba(255,255,255,0.12)" stroke="#ef4444" stroke-width="0.6"/>
+                        <text x="${310 + W / 2}" y="${35 + D / 2}" text-anchor="middle" fill="#cbd5e1" font-size="8" font-family="Inter, sans-serif">PLACA DIFUSORA BLANCA (${W}×${D} mm)</text>
+                    </g>
+
+                    <!-- PIEZAS 3 y 4: Laterales Izquierdo y Derecho -->
+                    ${buildSideWallMarkup(605, 35, '3. LATERAL IZQ')}
+                    ${buildSideWallMarkup(605, 130, '4. LATERAL DER')}
+
+                    <!-- PIEZA 5: Marco Separador Cámara LED RGB -->
+                    <g>
+                        <text x="20" y="238" fill="#c084fc" font-size="8" font-family="Inter, sans-serif" font-weight="600">
+                            5. MARCO CÁMARA LED RGB EN U (Cortar ${layersNeeded} capa${layersNeeded > 1 ? 's' : ''} de ${t.toFixed(1)}mm ≈ ${(layersNeeded * t).toFixed(1)}mm alto)
+                        </text>
+                        <path d="${uRimPath}" fill="rgba(192,132,252,0.08)" stroke="#ef4444" stroke-width="0.6"/>
+                        <text x="${rimOx + rimW / 2}" y="${rimOy + rimD - 2}" text-anchor="middle" fill="#a855f7" font-size="7" font-family="Inter, sans-serif">Paso Cable RGB (18mm)</text>
+                    </g>
+
+                    <!-- PIEZA 6: Tapa Inferior de Base -->
+                    <g>
+                        <text x="310" y="238" fill="#94a3b8" font-size="8" font-family="Inter, sans-serif" font-weight="600">6. TAPA INFERIOR DE BASE (Acrílico Transparente ${t.toFixed(1)}mm — 1 Pieza)</text>
+                        <path d="${buildTabbedPlatePath(310, 245)}" fill="rgba(56,189,248,0.04)" stroke="#ef4444" stroke-width="0.6"/>
+                        <text x="${310 + W / 2}" y="${245 + D / 2}" text-anchor="middle" fill="#64748b" font-size="8" font-family="Inter, sans-serif">FONDO INFERIOR (${W}×${D} mm)</text>
+                    </g>
+                </svg>
+            `;
+
+            container.innerHTML = svgContent;
+        }
+
+        /**
+         * Descarga el plano vectorial SVG generado para abrir directamente en corte láser.
+         */
+        function downloadLaserSVG() {
+            generateLaserSVG();
+            const svgEl = document.getElementById('laser-cut-svg');
+            if (!svgEl) return;
+
+            const serializer = new XMLSerializer();
+            const source = serializer.serializeToString(svgEl);
+            const blob = new Blob([source], { type: 'image/svg+xml;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `portavasos_whisky_led_${SPEC.acrylicThick.toFixed(1)}mm.svg`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+
+            const toast = document.getElementById('toast-msg');
+            if (toast) {
+                toast.classList.remove('hidden');
+                setTimeout(() => toast.classList.add('hidden'), 3000);
+            }
+        }
+
+        /**
+         * Ajusta cámara y renderizador al cambiar el tamaño de la ventana.
+         */
+        function onWindowResize() {
+            if (!camera || !renderer) return;
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        /**
+         * Bucle principal de animación 3D (incluye ciclo arcoíris RGB dinámico).
+         */
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const elapsed = clock.getElapsedTime();
+
+            if (ledState.power && ledState.preset === 'rainbow') {
+                const hue = (elapsed * 0.18) % 1.0;
+                const rainbowColor = new THREE.Color().setHSL(hue, 0.95, 0.58);
+                applyLedVisuals(rainbowColor);
+            }
+
+            if (controls) controls.update();
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+
+        window.onload = function () {
+            init3D();
+            applyResponsiveInitialCamera();
+            animate();
+        };
+    </script>
+</body>
+</html>
