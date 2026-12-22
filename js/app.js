@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const CFG = window.SEVEN_CONFIG;
-  const APP_VERSION = "2026-12-22 a";
+  const APP_VERSION = "2026-12-22 b";
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -101,6 +101,7 @@
     cots: { label: "Cotizaciones", icon: ICON.cots, roles: ["administrador", "editor", "cotizador"] },
     clientes: { label: "Clientes", icon: ICON.clientes, roles: ["administrador", "editor", "cotizador"] },
     prod: { label: "Producción", icon: ICON.prod, roles: ["administrador", "editor"] },
+    costos: { label: "Costos", icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>', roles: ["administrador", "editor", "cotizador"] },
     figuras: { label: "Figura Corte", icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M20 4 8.1 15.9"/></svg>', roles: ["administrador", "editor", "cotizador"] },
     prov: { label: "Proveedores", icon: ICON.prov, roles: ["administrador", "editor"] },
     stats: { label: "Estadísticas", icon: ICON.stats, roles: ["administrador"] },
@@ -237,12 +238,61 @@
     if (!S.user) return;
     // refresco en vivo: no pisar formularios abiertos
     if (soft && !$("#modal").hidden) return;
-    if (soft && (S.view === "prov" || S.view === "figuras")) return; // no recargar el diseñador abierto
+    if (soft && (S.view === "prov" || S.view === "figuras" || S.view === "costos")) return; // no recargar el diseñador abierto
     destroyCharts();
-    const v = { config: vConfig, notas: vNotas, cots: vCots, clientes: vClientes, prod: vProd, prov: vProv, stats: vStats, users: vUsers, figuras: vFiguras }[S.view];
+    const v = { config: vConfig, notas: vNotas, cots: vCots, clientes: vClientes, prod: vProd, prov: vProv, stats: vStats, users: vUsers, figuras: vFiguras, costos: vCostos }[S.view];
     if (v) v();
   }
   const content = () => $("#content");
+
+  /* ============================ COSTOS ============================ */
+  let costos = [];
+  const puedeEditarCostos = () => S.user.rol === "administrador" || S.user.rol === "editor";
+  async function vCostos() {
+    content().innerHTML = '<div class="toolbar">' + (puedeEditarCostos() ? '<button type="button" class="btn btn-primary" id="cNuevo">+ Nuevo costo</button>' : "") + '<input class="inp" id="cBuscar" type="search" placeholder="Buscar producto o categoría" aria-label="Buscar"></div><div id="cLista"><div class="empty">Cargando…</div></div>';
+    const { data, error } = await sb.from("costos").select("*").order("categoria").order("nombre");
+    if (S.view !== "costos") return;
+    if (error) return ($("#cLista").innerHTML = '<div class="empty">' + esc(errMsg(error)) + "</div>");
+    costos = data || [];
+    if ($("#cNuevo")) $("#cNuevo").onclick = () => costoForm();
+    $("#cBuscar").oninput = pintarCostos;
+    pintarCostos();
+  }
+  function pintarCostos() {
+    const q = $("#cBuscar").value.trim().toLowerCase(), ed = puedeEditarCostos();
+    const l = costos.filter((c) => (c.nombre + " " + (c.categoria || "")).toLowerCase().includes(q));
+    if (!l.length) return ($("#cLista").innerHTML = '<div class="empty">' + (q ? "No hay resultados." : "Todavía no hay costos registrados.") + "</div>");
+    $("#cLista").innerHTML = '<div class="table-wrap"><table><thead><tr><th>Producto o servicio</th><th>Categoría</th><th>Unidad</th><th>Precio</th>' + (ed ? "<th></th>" : "") + "</tr></thead><tbody>" + l.map((c) =>
+      '<tr><td class="t-main">' + esc(c.nombre) + (c.detalle ? "<br><small>" + esc(c.detalle) + "</small>" : "") + "</td><td>" + esc(c.categoria || "—") + "</td><td>" + esc(c.unidad) + "</td><td><b>" + money(c.precio) + "</b></td>" +
+      (ed ? '<td><div class="row-actions"><button type="button" class="btn btn-sm" data-edit="' + c.id + '">Editar</button><button type="button" class="btn btn-sm" data-del="' + c.id + '">Eliminar</button></div></td>' : "") + "</tr>").join("") + "</tbody></table></div>";
+    $$("#cLista [data-edit]").forEach((b) => { b.onclick = () => costoForm(costos.find((c) => c.id === b.dataset.edit)); });
+    $$("#cLista [data-del]").forEach((b) => { b.onclick = () => costoDel(costos.find((c) => c.id === b.dataset.del)); });
+  }
+  function costoForm(c) {
+    const campo = (id, label, val, extra) => '<div class="field"><label for="' + id + '">' + label + '</label><input class="inp" id="' + id + '" value="' + esc(val) + '" ' + (extra || "") + "></div>";
+    const unidades = ["m²", "metro lineal", "unidad", "hora", "global"];
+    openModal(c ? "Editar costo" : "Nuevo costo", '<form id="costoForm">' +
+      campo("kNombre", "Producto o servicio", c ? c.nombre : "", "required") +
+      campo("kCat", "Categoría (opcional)", c ? c.categoria || "" : "") +
+      '<div class="field"><label for="kUni">Unidad</label><select class="inp" id="kUni">' + unidades.map((u) => "<option" + (c && c.unidad === u ? " selected" : "") + ">" + u + "</option>").join("") + "</select></div>" +
+      campo("kPrecio", "Precio en Bs", c ? c.precio : "", 'type="number" min="0" step="0.01" inputmode="decimal" required') +
+      campo("kDet", "Detalle (opcional)", c ? c.detalle || "" : "") +
+      '<div class="modal-actions"><button type="button" class="btn" data-act="close">Cancelar</button><button class="btn btn-primary" type="submit">Guardar</button></div></form>');
+    $("#costoForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const rec = { nombre: $("#kNombre").value.trim(), categoria: $("#kCat").value.trim() || null, unidad: $("#kUni").value, precio: r2(num($("#kPrecio").value)), detalle: $("#kDet").value.trim() || null, updated_at: new Date().toISOString() };
+      if (!rec.nombre || $("#kPrecio").value === "" || rec.precio < 0) return toast("Escribe el nombre y un precio válido.", "err");
+      const { error } = c ? await sb.from("costos").update(rec).eq("id", c.id) : await sb.from("costos").insert(rec);
+      if (error) return toast("No se pudo guardar: " + errMsg(error), "err");
+      closeModal(); toast("Costo guardado.", "ok"); vCostos();
+    });
+  }
+  async function costoDel(c) {
+    if (!(await confirmBox("¿Eliminar «" + c.nombre + "»?", "Eliminar"))) return;
+    const { error } = await sb.from("costos").delete().eq("id", c.id);
+    if (error) return toast("No se pudo eliminar: " + errMsg(error), "err");
+    toast("Costo eliminado.", "ok"); vCostos();
+  }
 
   /* ============================ FIGURA CORTE ============================ */
   // Para agregar otra figura: copiar su HTML en /figuras y sumar una línea aquí.
