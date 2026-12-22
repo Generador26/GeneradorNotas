@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const CFG = window.SEVEN_CONFIG;
-  const APP_VERSION = "2026-12-22 e";
+  const APP_VERSION = "2026-12-22 f";
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -632,6 +632,7 @@
     const its = items(r).length ? items(r) : [{}];
     openModal((rec ? "Editar " : "Nueva ") + (isNota ? "nota de venta" : "cotización") + (rec ? " Nº " + rec.numero : ""),
       '<form id="docForm" novalidate><div class="form-grid">' +
+      '<h4 class="sec full">' + (isNota ? "Cliente y entrega" : "Cliente y condiciones") + '</h4>' +
       '<div class="field full"><label>Cliente *</label><input class="inp" id="fCliente" list="dlClientes" value="' + esc(r.cliente || "") + '" autocomplete="off"><datalist id="dlClientes">' + nombres.map((n) => '<option value="' + esc(n) + '">').join("") + "</datalist></div>" +
       '<div class="field"><label>Teléfono</label><input class="inp" id="fTel" inputmode="tel" value="' + esc(r.telefono || "") + '"></div>' +
       (isNota ? '<div class="field"><label>NIT / CI</label><input class="inp" id="fNit" value="' + esc(r.nitci || "") + '"></div>'
@@ -648,8 +649,9 @@
           '<div class="field full"><label style="cursor:pointer"><input type="checkbox" id="fInstOn"' + (r.requiere_instalacion ? " checked" : "") + '> Requiere instalación</label></div>' +
           '<div class="field full" id="rInst"' + (r.requiere_instalacion ? "" : " hidden") + '><label for="fDirInst">Ubicación de instalación</label><input class="inp" id="fDirInst" placeholder="Dirección, referencia o enlace de Google Maps" value="' + esc(r.direccion_instalacion || "") + '"><button type="button" class="btn btn-sm" id="fGeo" style="margin-top:6px;align-self:flex-start">Usar mi ubicación actual</button></div>') +
       "</div>" +
-      '<div class="lbl" style="margin-top:6px">Detalle</div><div class="items-head"><span>Cant.</span><span>Descripción</span><span>P. unit.</span><span style="text-align:right">Subtotal</span><span></span></div><div id="itemRows">' + its.map(itemRowHTML).join("") + "</div>" +
+      '<h4 class="sec">Detalle del trabajo</h4><div class="items-head"><span>Cant.</span><span>Descripción</span><span>P. unit.</span><span style="text-align:right">Subtotal</span><span></span></div><div id="itemRows">' + its.map(itemRowHTML).join("") + "</div>" +
       '<button type="button" class="btn btn-sm" data-act="add-item">+ Agregar ítem</button>' +
+      '<h4 class="sec">Importes</h4>' +
       '<div class="totals">' +
       '<label class="tr" style="justify-content:flex-start;gap:8px;cursor:pointer"><input type="checkbox" id="fDescOn"' + (num(r.descuento) > 0 ? " checked" : "") + '> <span>Aplicar descuento</span></label>' +
       '<div class="tr" id="rSub" hidden><span>Subtotal</span><span id="tSub">Bs 0.00</span></div>' +
@@ -658,7 +660,7 @@
       '<div class="tr"><span id="lTotal">Total</span><b id="tTotal">Bs 0.00</b></div>' +
       (isNota ? '<div class="tr"><span>A cuenta</span><input class="inp" id="fACuenta" inputmode="decimal" style="width:130px;text-align:right" value="' + esc(r.a_cuenta == null ? "" : r.a_cuenta) + '"></div><div class="tr big"><span>Saldo</span><span id="tSaldo">Bs 0.00</span></div><div id="avisoAnt" class="warn-box" hidden></div>' : '<div class="tr big"><span>Total</span><span id="tTotal2">Bs 0.00</span></div>') + "</div>" +
       (isNota ? '<div class="field" style="margin-top:14px"><label>Observaciones</label><textarea class="inp" id="fObs">' + esc(r.observaciones || "") + "</textarea></div>" : "") +
-      '<div class="form-grid" style="margin-top:8px">' + imgField("fImgMed", "Imagen de medidas", r.imagen_medidas_url) + imgField("fImgMon", "Imagen de montaje", r.imagen_montaje_url) + "</div>" +
+      '<div class="form-grid" style="margin-top:8px"><h4 class="sec full">Imágenes de referencia</h4>' + imgField("fImgMed", "Imagen de medidas", r.imagen_medidas_url) + imgField("fImgMon", "Imagen de montaje", r.imagen_montaje_url) + "</div>" +
       '<div class="modal-actions"><button type="button" class="btn" data-act="close">Cancelar</button><button type="submit" class="btn btn-primary" id="docSave">Guardar</button></div></form>', true);
     recalc();
     const norm = (x) => String(x || "").trim().toLowerCase();
