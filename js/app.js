@@ -2,7 +2,7 @@
 (function () {
   "use strict";
   const CFG = window.SEVEN_CONFIG;
-  const APP_VERSION = "2026-12-22 b";
+  const APP_VERSION = "2026-12-22 d";
   const $ = (s, r) => (r || document).querySelector(s);
   const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 
@@ -101,7 +101,7 @@
     cots: { label: "Cotizaciones", icon: ICON.cots, roles: ["administrador", "editor", "cotizador"] },
     clientes: { label: "Clientes", icon: ICON.clientes, roles: ["administrador", "editor", "cotizador"] },
     prod: { label: "Producción", icon: ICON.prod, roles: ["administrador", "editor"] },
-    costos: { label: "Costos", icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.5"/></svg>', roles: ["administrador", "editor", "cotizador"] },
+    costos: { label: "Costos", icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="9" cy="6" rx="6" ry="3"/><path d="M3 6v5c0 1.7 2.7 3 6 3M3 11v5c0 1.7 2.7 3 6 3"/><ellipse cx="15" cy="13" rx="6" ry="3"/><path d="M9 13v5c0 1.7 2.7 3 6 3s6-1.3 6-3v-5"/></svg>', roles: ["administrador", "editor", "cotizador"] },
     figuras: { label: "Figura Corte", icon: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M8.1 8.1 20 20M20 4 8.1 15.9"/></svg>', roles: ["administrador", "editor", "cotizador"] },
     prov: { label: "Proveedores", icon: ICON.prov, roles: ["administrador", "editor"] },
     stats: { label: "Estadísticas", icon: ICON.stats, roles: ["administrador"] },
@@ -298,7 +298,7 @@
   // Para agregar otra figura: copiar su HTML en /figuras y sumar una línea aquí.
   const FIGURAS = [
     { file: "mostrador-acrilico.html", nombre: "Mostrador acrílico", info: "Organizador de 3 niveles con encastres" },
-    { file: "lampara-de-trapan.html", nombre: "Lámpara de Trapán", info: "Lámpara paramétrica de costillas" },
+    { file: "lampara-de-trapan.html", nombre: "Lámpara de Trupán", info: "Lámpara paramétrica de costillas" },
     { file: "porta-vasos-acrilico.html", nombre: "Porta vasos", info: "Porta vasos de whisky con LED en acrílico" }
   ];
   function vFiguras() {
